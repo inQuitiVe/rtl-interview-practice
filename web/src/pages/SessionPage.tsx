@@ -27,6 +27,30 @@ export function SessionPage() {
     api.getSession(id).then(setView, (e: Error) => setError(e.message));
   }, [id]);
 
+  // While the page is open the server hears from it every 30 seconds; an answer of "away" means the server
+  // recorded a gap, so the times on screen are stale and the view is reloaded. Failures change nothing.
+  const loaded = view !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const beat = () => {
+      api.heartbeat(id).then(
+        (r) => {
+          if (r.away) api.getSession(id).then(setView, () => {});
+        },
+        () => {},
+      );
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    const timer = setInterval(beat, 30_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [id, loaded]);
+
   const phase = view?.state.phase;
   useEffect(() => {
     if (phase === 'done' && !ack) navigate(`/session/${encodeURIComponent(id)}/summary`, { replace: true });

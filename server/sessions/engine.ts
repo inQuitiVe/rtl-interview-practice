@@ -163,7 +163,6 @@ export function createEngine(d: EngineDeps): Engine {
     }
     const now = d.now();
     const t = computeTimes(raw.events, now, loadPresence(dir).away);
-    const phaseStarts = raw.events.filter((e) => e.type === 'phase_start');
     return {
       state,
       problem: toPublicProblem(problem),
@@ -172,8 +171,6 @@ export function createEngine(d: EngineDeps): Engine {
         byPhase: t.byPhase,
         totalActiveMs: t.totalActiveMs,
         overtime: t.totalActiveMs > problem.meta.suggestedMinutes * 60_000,
-        currentPhaseStartedAt: phaseStarts.at(-1)?.at ?? now,
-        aiWaitMsInCurrentPhase: t.byPhase[raw.phase]?.aiWaitMs ?? 0,
         pausedForAi: t.aiOpen,
         computedAt: now,
       },

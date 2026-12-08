@@ -1,12 +1,14 @@
 import type { SessionView } from '../../../shared/types.ts';
 
-/** Active time in the current phase: wall time since it started, minus time spent waiting for the AI. */
-export const liveElapsedMs = (v: SessionView, now: number): number =>
-  Math.max(0, now - v.times.currentPhaseStartedAt - v.times.aiWaitMsInCurrentPhase);
+/** Time since the server computed the view; never negative when this browser's clock is behind the server's. */
+const sinceComputedMs = (v: SessionView, now: number): number => Math.max(0, now - v.times.computedAt);
 
-/** Finished phases plus the live current phase. */
-export const liveTotalMs = (v: SessionView, now: number): number =>
-  v.times.totalActiveMs - (v.times.byPhase[v.state.phase]?.activeMs ?? 0) + liveElapsedMs(v, now);
+/** Active time in the current phase: what the server counted (no AI wait, no time away) plus the time since. */
+export const liveElapsedMs = (v: SessionView, now: number): number =>
+  (v.times.byPhase[v.state.phase]?.activeMs ?? 0) + sinceComputedMs(v, now);
+
+/** Active time over the whole session, run on from the server's total. */
+export const liveTotalMs = (v: SessionView, now: number): number => v.times.totalActiveMs + sinceComputedMs(v, now);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

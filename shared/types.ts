@@ -41,7 +41,6 @@ export interface SessionView {
   currentFollowup?: { index: number; id: string; type: 'code' | 'discussion'; title: string; prompt: string; starterCode?: string };
   times: {
     byPhase: Partial<Record<PhaseKey, PhaseTime>>; totalActiveMs: number; overtime: boolean;
-    currentPhaseStartedAt: number; aiWaitMsInCurrentPhase: number;
     /** An AI call is running, or the last one failed and no retry has succeeded yet: the clock is paused. */
     pausedForAi: boolean;
     /** The server clock when these times were computed; the page runs its live clock from it. */

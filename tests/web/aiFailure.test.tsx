@@ -16,7 +16,7 @@ const base = (phase: string): SessionView =>
     },
     problem: { meta: { suggestedMinutes: 30 }, followupCount: 1 },
     currentFollowup: { index: 0, id: '01-d', type: 'discussion', title: 'Discuss', prompt: 'Why?' },
-    times: { byPhase: {}, totalActiveMs: 0, overtime: false, currentPhaseStartedAt: 0, aiWaitMsInCurrentPhase: 0, pausedForAi: false },
+    times: { byPhase: {}, totalActiveMs: 0, overtime: false, pausedForAi: false, computedAt: 0 },
   }) as unknown as SessionView;
 
 beforeEach(() => localStorage.clear());

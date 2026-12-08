@@ -52,6 +52,8 @@ export const api = {
     }
   },
   submitWhiteboard: (id: string, body: WhiteboardBody) => request<SessionView>('POST', `${s(id)}/whiteboard`, body),
+  /** Sign of life from the open session page; `away` is true when the gap since the last one was recorded as time away. */
+  heartbeat: (id: string) => request<{ away: boolean }>('POST', `${s(id)}/heartbeat`),
   appeal: (id: string) => request<SessionView>('POST', `${s(id)}/appeal`),
   submitRtl: (id: string, code: string) => request<{ view: SessionView; sim: SimResult }>('POST', `${s(id)}/rtl`, { code }),
   runReview: (id: string) => request<SessionView>('POST', `${s(id)}/review`),

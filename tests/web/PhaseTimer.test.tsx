@@ -10,9 +10,8 @@ const view = (times: Partial<SessionView['times']>): SessionView =>
       byPhase: { review: { activeMs: 65_000, aiWaitMs: 900_000 } },
       totalActiveMs: 125_000,
       overtime: false,
-      currentPhaseStartedAt: Date.now() - 3_600_000,
-      aiWaitMsInCurrentPhase: 0,
       pausedForAi: false,
+      computedAt: Date.now() - 3_600_000,
       ...times,
     },
   }) as unknown as SessionView;
@@ -25,8 +24,8 @@ describe('PhaseTimer', () => {
     expect(screen.getByText('Clock paused until the AI answers')).toBeTruthy();
   });
 
-  it('runs from the phase start when not paused', () => {
-    render(<PhaseTimer view={view({ currentPhaseStartedAt: Date.now() - 10_000, aiWaitMsInCurrentPhase: 0 })} waiting={false} />);
+  it('runs on from the times the server computed when not paused', () => {
+    render(<PhaseTimer view={view({ byPhase: { review: { activeMs: 0, aiWaitMs: 0 } }, computedAt: Date.now() - 10_000 })} waiting={false} />);
     expect(screen.getByText('00:10')).toBeTruthy();
     expect(screen.queryByText('Clock paused until the AI answers')).toBeNull();
   });
