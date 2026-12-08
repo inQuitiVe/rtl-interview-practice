@@ -23,7 +23,10 @@ it("shows each problem's companies with their source and filters by the Company 
   expect(fifoRow.textContent).toContain('Globex, Acme');
   expect(within(fifoRow).getByText('Globex').getAttribute('title')).toBe('my onsite — depth 6');
   expect(within(fifoRow).getByText('Acme').getAttribute('title')).toBe('a friend');
-  expect(screen.getByRole('row', { name: /LFSR/ }).textContent).toContain('—');
+  const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+  const companiesCol = headers.indexOf('Companies');
+  expect(companiesCol).toBeGreaterThan(-1);
+  expect(within(screen.getByRole('row', { name: /LFSR/ })).getAllByRole('cell')[companiesCol].textContent).toBe('—');
   const company = screen.getByRole('combobox', { name: 'Company' });
   expect(options(company)).toEqual(['All', 'Acme', 'Globex']);
   await userEvent.selectOptions(company, 'Acme');
