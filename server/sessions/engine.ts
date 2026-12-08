@@ -315,7 +315,7 @@ export function createEngine(d: EngineDeps): Engine {
     },
 
     sessionFile(id, rel) {
-      const dir = dirOf(id);
+      const dir = resolve(dirOf(id)); // absolute, so the containment check below holds for a relative sessionsDir
       const path = resolve(dir, rel);
       if (!path.startsWith(dir + sep) || !existsSync(path)) throw new NotFoundError(`No file "${rel}" in session "${id}"`);
       return path;

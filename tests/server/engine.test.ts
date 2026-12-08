@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import type { Mock } from 'vitest';
 import type { SimResult } from '../../shared/types.ts';
 import { loadSettings } from '../../server/config.ts';
@@ -40,6 +40,15 @@ beforeEach(async () => {
 });
 
 describe('engine', () => {
+  it('serves session files when sessionsDir is relative, as in config/settings.json', async () => {
+    const relDir = relative(process.cwd(), mkdtempSync(join(tmpdir(), 'engine-rel-')));
+    const relEng = createEngine({ settings: { ...loadSettings(), sessionsDir: relDir }, problems: [problem], judge, simulate, lint, now: () => clock });
+    const rid = (await relEng.start('mini')).state.id;
+    writeFileSync(join(relDir, rid, 'sim-attempt-1.log'), 'LOG');
+    expect(readFileSync(relEng.sessionFile(rid, 'sim-attempt-1.log'), 'utf8')).toBe('LOG');
+    expect(() => relEng.sessionFile(rid, '../../escape.log')).toThrow(NotFoundError);
+  });
+
   it('rejects empty Ports or Tradeoffs without consuming a round', async () => {
     await expect(eng.submitWhiteboard(id, { ...wbInput, ports: '  ' })).rejects.toBeInstanceOf(ValidationError);
     await expect(eng.submitWhiteboard(id, { ...wbInput, tradeoffs: '' })).rejects.toBeInstanceOf(ValidationError);
