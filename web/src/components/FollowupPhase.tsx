@@ -57,6 +57,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
 
   async function giveUp() {
     if (!window.confirm('Give up on this follow-up? It is recorded as not passed and the session moves on.')) return;
+    busy.current = true;
     setPending(true);
     setError(null);
     try {
@@ -65,6 +66,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
       setError({ message: (e as Error).message, retry: false });
       if (e instanceof ApiError && e.status === 409) await api.getSession(id).then(onView, () => {});
     } finally {
+      busy.current = false;
       setPending(false);
     }
   }

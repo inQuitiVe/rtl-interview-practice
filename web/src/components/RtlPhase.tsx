@@ -18,7 +18,9 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
   const busy = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Every in-flight request (run, give up) holds `busy`, so the keyboard shortcut cannot start a second one.
   async function run(action: () => Promise<void>) {
+    busy.current = true;
     setRunning(true);
     setError(null);
     try {
@@ -27,6 +29,7 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
       setError((e as Error).message);
       if (e instanceof ApiError && e.status === 409) api.getSession(id).then(onView, () => {});
     } finally {
+      busy.current = false;
       setRunning(false);
     }
   }
@@ -34,16 +37,11 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
   // Shared by the button and Cmd/Ctrl+Enter; the ref stops a second press in the same tick.
   const submit = async () => {
     if (busy.current || !code.trim()) return;
-    busy.current = true;
-    try {
-      await run(async () => {
-        const r = await api.submitRtl(id, code);
-        onSim(r.sim);
-        onView(r.view);
-      });
-    } finally {
-      busy.current = false;
-    }
+    await run(async () => {
+      const r = await api.submitRtl(id, code);
+      onSim(r.sim);
+      onView(r.view);
+    });
   };
   const giveUp = () => {
     if (!window.confirm('Give up on the RTL? It is recorded as not passed, the code review is skipped, and the session moves on.')) return;

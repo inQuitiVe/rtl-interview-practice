@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { SessionView } from '../../shared/types.ts';
 import { api } from '../../web/src/api.ts';
 import { FollowupPhase } from '../../web/src/components/FollowupPhase.tsx';
@@ -63,6 +64,27 @@ describe('editor shortcuts', () => {
     act(() => { editor.onRun(); editor.onRun(); });
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(followupView.state.id, 0, { code: 'module f; endmodule', notes: '' });
+  });
+
+  it('in the RTL phase the shortcut does nothing while Give up is in flight', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(api, 'giveUp').mockReturnValue(new Promise(() => {}));
+    const submit = vi.spyOn(api, 'submitRtl');
+    renderRtl();
+    await userEvent.click(screen.getByRole('button', { name: 'Give up' }));
+    act(() => { editor.onRun(); });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('in a code follow-up the shortcut does nothing while Give up is in flight', async () => {
+    saveDraft(followupView.state.id, 'followup-0', 'module f; endmodule');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(api, 'giveUp').mockReturnValue(new Promise(() => {}));
+    const submit = vi.spyOn(api, 'submitFollowup');
+    render(<FollowupPhase view={followupView} onView={vi.fn()} onFinished={vi.fn()} setWaiting={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Give up' }));
+    act(() => { editor.onRun(); });
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it('the Run button shows the shortcut for this platform and keeps its name', () => {
