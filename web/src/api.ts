@@ -11,7 +11,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: method === 'POST' ? { 'content-type': 'application/json' } : undefined,
@@ -39,6 +39,8 @@ export interface FollowupBody { code?: string; answer?: string; notes?: string }
 export const api = {
   listProblems: () => request<ProblemSummary[]>('GET', '/api/problems'),
   listSessions: () => request<SessionSummary[]>('GET', '/api/sessions'),
+  /** Moves every attempt of one problem to sessions/_deleted/, which resets its best time. */
+  deleteProblemSessions: (problemId: string) => request<{ deleted: number }>('DELETE', `/api/problems/${encodeURIComponent(problemId)}/sessions`),
   startSession: (problemId: string) => request<SessionView>('POST', '/api/sessions', { problemId }),
   getSession: (id: string) => request<SessionView>('GET', s(id)),
   async latestWhiteboard(id: string): Promise<{ scene: unknown; ports: string; tradeoffs: string } | null> {

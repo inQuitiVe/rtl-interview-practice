@@ -81,4 +81,5 @@ ul.lint { padding-left: 1.2rem; }
 .summary h3 { font-size: 0.95rem; margin: 0.8rem 0 0.4rem; }
 .summary-total { font-size: 1.05rem; }
 .history-group { margin-bottom: 1.6rem; }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 tr.best td { background: #eef8f0; }
