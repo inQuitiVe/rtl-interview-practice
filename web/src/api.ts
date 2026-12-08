@@ -1,4 +1,4 @@
-import type { ProblemSummary, SessionSummary, SessionView, SimResult } from '../../shared/types.ts';
+import type { ProblemSummary, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -38,6 +38,7 @@ export interface FollowupBody { code?: string; answer?: string; notes?: string }
 
 export const api = {
   listProblems: () => request<ProblemSummary[]>('GET', '/api/problems'),
+  today: () => request<TodayPicks>('GET', '/api/today'),
   listSessions: () => request<SessionSummary[]>('GET', '/api/sessions'),
   /** Moves every attempt of one problem to sessions/_deleted/, which resets its best time. */
   deleteProblemSessions: (problemId: string) => request<{ deleted: number }>('DELETE', `/api/problems/${encodeURIComponent(problemId)}/sessions`),

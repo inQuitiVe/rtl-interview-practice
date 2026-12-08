@@ -360,4 +360,21 @@ describe('engine', () => {
     expect(v.state.phase).toBe('followup-0');
     expect(v.state.followups[0].gaveUp).toBeFalsy();
   });
+
+  it('today: a problem practiced today is neither new nor up for review; the next day it is up for review', async () => {
+    expect(eng.today()).toEqual({});
+    clock += 24 * 3_600_000;
+    expect(eng.today()).toEqual({ review: { problemId: 'mini', reason: 'rtl-not-passed', lastPracticedAt: eng.view(id).state.createdAt } });
+  });
+
+  it('today offers a problem with no sessions as new', () => {
+    const fresh = createEngine({ settings: { ...loadSettings(), sessionsDir: mkdtempSync(join(tmpdir(), 'engine-today-')) }, problems: [problem], judge, simulate, lint, now: () => clock });
+    expect(fresh.today()).toEqual({ newProblemId: 'mini' });
+  });
+
+  it('today ignores sessions of problems that are not in the bank', () => {
+    const other = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [], judge, simulate, lint, now: () => clock });
+    clock += 24 * 3_600_000;
+    expect(other.today()).toEqual({});
+  });
 });

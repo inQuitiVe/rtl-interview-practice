@@ -49,6 +49,10 @@ export interface SessionView {
   scores: PhaseScores;
 }
 export interface ProblemSummary { meta: ProblemMeta; attempts: number; lastPracticedAt?: string; bestTotalMs?: number }
+export type ReviewReason = 'rtl-gave-up' | 'rtl-not-passed' | 'followup-gave-up' | 'whiteboard-help' | 'scores';
+export interface ReviewPick { problemId: string; reason: ReviewReason; averageScore?: number; lastPracticedAt: string }
+/** The main page's "Today" banner: one never-tried problem and one to review. */
+export interface TodayPicks { newProblemId?: string; review?: ReviewPick }
 export interface SessionSummary {
   id: string; problemId: string; title: string; createdAt: string; phase: PhaseKey;
   totalActiveMs: number; whiteboardRounds: number; rtlAttempts: number; flags: string[];

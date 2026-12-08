@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import type {
-  FollowupState, PhaseKey, Problem, ProblemSummary, SessionState, SessionSummary, SessionView, Settings, SimResult,
+  FollowupState, PhaseKey, Problem, ProblemSummary, SessionState, SessionSummary, SessionView, Settings, SimResult, TodayPicks,
 } from '../../shared/types.ts';
 import { toPublicProblem } from '../problems/bank.ts';
 import { followupDirName, type Judge } from '../judge/judges.ts';
@@ -12,6 +12,7 @@ import { scorePhases } from './scoring.ts';
 import { clockEnd, loadPresence, markSeen } from './presence.ts';
 import { createSessionDir, listStateDirs, loadState, saveState } from './store.ts';
 import { computeTimes } from './timer.ts';
+import { pickToday } from './today.ts';
 
 export class PhaseError extends Error { name = 'PhaseError'; }
 export class ValidationError extends Error { name = 'ValidationError'; }
@@ -41,6 +42,8 @@ export interface Engine {
   submitFollowup(id: string, index: number, i: { code?: string; answer?: string; notes?: string }): Promise<{ view: SessionView; sim?: SimResult }>;
   latestWhiteboard(id: string): { scene: unknown; ports: string; tradeoffs: string } | null;
   listProblems(): ProblemSummary[];
+  /** The banner picks: a never-tried problem (stable for the local day) and the weakest earlier result to review. */
+  today(): TodayPicks;
   listSessions(): SessionSummary[];
   /**
    * Moves every session of one problem into <sessionsDir>/_deleted/ (moved, never erased), which resets
@@ -378,6 +381,15 @@ export function createEngine(d: EngineDeps): Engine {
         if (doneTimes.length) summary.bestTotalMs = Math.min(...doneTimes);
         return summary;
       });
+    },
+
+    today() {
+      const states = listStateDirs(s.sessionsDir);
+      const records = d.problems.map((p) => {
+        const latest = states.find((f) => f.state.problemId === p.meta.id);
+        return { problemId: p.meta.id, latest: latest && { state: latest.state, scores: scorePhases(latest.state, p.rubric) } };
+      });
+      return pickToday(records, d.now());
     },
 
     sessionFile(id, rel) {

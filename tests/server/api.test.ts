@@ -41,6 +41,12 @@ afterEach(async () => {
 const post = (url: string, payload?: object) => app.inject({ method: 'POST', url, payload: payload ?? {} });
 
 describe('HTTP API', () => {
+  it('GET /api/today answers with the picks', async () => {
+    const res = await app.inject('/api/today');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ newProblemId: 'mini' });
+  });
+
   it('problem list leaks no rubric text', async () => {
     const res = await app.inject('/api/problems');
     expect(res.statusCode).toBe(200);
