@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
+import { runShortcutKeys, runShortcutLabel } from '../lib/platform.ts';
 import { Markdown } from '../lib/markdown.tsx';
 import { RtlEditor } from './RtlEditor.tsx';
 import { TestResults } from './TestResults.tsx';
@@ -26,8 +27,13 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
   const isCode = cf.type === 'code';
+  const busy = useRef(false);
 
+  // Shared by the Run button, Cmd/Ctrl+Enter, the discussion Submit and Retry; the ref stops a second press in the same tick.
   async function submit() {
+    if (busy.current) return;
+    if (isCode && !code.trim()) return;
+    busy.current = true;
     setPending(true);
     setError(null);
     if (!isCode) setWaiting(true);
@@ -43,6 +49,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
       // before the timer stops waiting, so it never appears to run.
       if (e instanceof ApiError && (e.status === 409 || aiFailed)) await api.getSession(id).then(onView, () => {});
     } finally {
+      busy.current = false;
       setPending(false);
       if (!isCode) setWaiting(false);
     }
@@ -79,6 +86,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
               setCode(v);
               saveDraft(id, `followup-${cf.index}`, v);
             }}
+            onRun={isCode ? submit : undefined}
           />
           <label className="block">
             Design notes (optional)
@@ -93,7 +101,9 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
             />
           </label>
           <div className="actions">
-            <button onClick={submit} disabled={pending || !code.trim()}>{pending ? 'Running…' : 'Run testbench'}</button>
+            <button onClick={submit} disabled={pending || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
+              {pending ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
+            </button>
             <button className="secondary" onClick={giveUp} disabled={pending}>Give up</button>
             <span className="muted">Runs so far: {fs?.attempts ?? 0}</span>
             {error && <span className="error">{error.message}</span>}

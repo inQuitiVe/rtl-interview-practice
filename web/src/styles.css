@@ -118,3 +118,5 @@ button.chip[aria-pressed='true'], button.chip[aria-pressed='true']:hover:not(:di
 .today-empty { margin: 0; color: #c7d2fe; }
 .today-pick button { margin-top: auto; background: #fff; color: #312e81; border-color: #fff; border-radius: 999px; }
 .today-pick button:hover:not(:disabled) { background: #e0e7ff; border-color: #e0e7ff; }
+kbd { font: inherit; font-size: 0.75rem; margin-left: 0.35rem; padding: 0 0.35rem; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); color: var(--muted); }
+button:not(.secondary) kbd { background: transparent; border-color: rgba(255, 255, 255, 0.5); color: inherit; }

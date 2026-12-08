@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
+import { runShortcutKeys, runShortcutLabel } from '../lib/platform.ts';
 import { RtlEditor } from './RtlEditor.tsx';
 import { TestResults } from './TestResults.tsx';
 
@@ -14,6 +15,7 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
   const top = view.problem.meta.topModule;
   const [code, setCode] = useState(() => loadDraft(id, 'rtl') ?? skeleton(top));
   const [running, setRunning] = useState(false);
+  const busy = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   async function run(action: () => Promise<void>) {
@@ -29,11 +31,20 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
     }
   }
 
-  const submit = () => run(async () => {
-    const r = await api.submitRtl(id, code);
-    onSim(r.sim);
-    onView(r.view);
-  });
+  // Shared by the button and Cmd/Ctrl+Enter; the ref stops a second press in the same tick.
+  const submit = async () => {
+    if (busy.current || !code.trim()) return;
+    busy.current = true;
+    try {
+      await run(async () => {
+        const r = await api.submitRtl(id, code);
+        onSim(r.sim);
+        onView(r.view);
+      });
+    } finally {
+      busy.current = false;
+    }
+  };
   const giveUp = () => {
     if (!window.confirm('Give up on the RTL? It is recorded as not passed, the code review is skipped, and the session moves on.')) return;
     return run(async () => onView(await api.giveUp(id, 'rtl')));
@@ -50,9 +61,12 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
           setCode(v);
           saveDraft(id, 'rtl', v);
         }}
+        onRun={submit}
       />
       <div className="actions">
-        <button onClick={submit} disabled={running || !code.trim()}>{running ? 'Running…' : 'Run testbench'}</button>
+        <button onClick={submit} disabled={running || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
+          {running ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
+        </button>
         <button className="secondary" onClick={giveUp} disabled={running}>Give up</button>
         <span className="muted">Runs so far: {view.state.rtl.attempts}</span>
         {error && <span className="error">{error}</span>}
