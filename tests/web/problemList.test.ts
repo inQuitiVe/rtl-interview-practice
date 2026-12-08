@@ -2,7 +2,7 @@ import type { Difficulty, ProblemSummary } from '../../shared/types.ts';
 import { filterAndSortProblems } from '../../web/src/lib/problemList.ts';
 
 const P = (id: string, o: { attempts?: number; lastPracticedAt?: string; tags?: string[]; difficulty?: Difficulty } = {}): ProblemSummary => ({
-  meta: { id, title: id.toUpperCase(), difficulty: o.difficulty ?? 'easy', tags: o.tags ?? [], suggestedMinutes: 10, topModule: 'm' },
+  meta: { id, title: id.toUpperCase(), difficulty: o.difficulty ?? 'easy', tags: o.tags ?? [], companies: [], suggestedMinutes: 10, topModule: 'm' },
   attempts: o.attempts ?? 0,
   ...(o.lastPracticedAt ? { lastPracticedAt: o.lastPracticedAt } : {}),
 });

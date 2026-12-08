@@ -35,7 +35,7 @@ export function loadProblem(dir: string, id: string): Problem {
   const meta = readYaml<ProblemMeta>(join(problemDir, 'meta.yaml'));
   const rubric = readYaml<Rubric>(join(problemDir, 'rubric.yaml'));
   return {
-    meta: { ...meta, tags: meta.tags ?? [] },
+    meta: { ...meta, tags: meta.tags ?? [], companies: meta.companies ?? [] },
     statement: readText(join(problemDir, 'problem.md')),
     rubric: { whiteboard: rubric.whiteboard ?? [], code_review: rubric.code_review ?? [] },
     dir: problemDir,
@@ -58,6 +58,20 @@ export function validateProblemShape(p: Problem): string[] {
   const errors: string[] = [];
   const id = p.meta?.id ?? '(unknown)';
   if (!p.meta?.topModule) errors.push(`${id}: meta.yaml has no topModule`);
+  const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+  const companies: unknown = p.meta?.companies;
+  const companiesOk =
+    Array.isArray(companies) &&
+    companies.every((c) => typeof c === 'object' && c !== null && isText(c.name) && isText(c.source) && (c.note === undefined || typeof c.note === 'string'));
+  if (!companiesOk) {
+    errors.push(`${id}: companies must be a list of { name, source, note? } entries`);
+  } else {
+    const names = new Set<string>();
+    for (const c of companies as { name: string }[]) {
+      if (names.has(c.name)) errors.push(`${id}: company "${c.name}" is listed twice`);
+      names.add(c.name);
+    }
+  }
   const seen = new Set<string>();
   for (const w of p.rubric.whiteboard) {
     if (seen.has(w.id)) errors.push(`${id}: duplicate id "${w.id}" in whiteboard rubric`);

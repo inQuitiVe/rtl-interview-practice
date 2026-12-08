@@ -1,5 +1,6 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
-export interface ProblemMeta { id: string; title: string; difficulty: Difficulty; tags: string[]; suggestedMinutes: number; topModule: string }
+export interface CompanyRef { name: string; source: string; note?: string }
+export interface ProblemMeta { id: string; title: string; difficulty: Difficulty; tags: string[]; companies: CompanyRef[]; suggestedMinutes: number; topModule: string }
 export interface WhiteboardPoint { id: string; level: 'must' | 'plus'; point: string; hints: string[] }
 export interface ReviewPoint { id: string; point: string }
 export interface Rubric { whiteboard: WhiteboardPoint[]; code_review: ReviewPoint[] }

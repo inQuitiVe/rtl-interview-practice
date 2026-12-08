@@ -1,3 +1,7 @@
+import { appendFileSync, cpSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { CompanyRef } from '../../shared/types.ts';
 import { loadBank, loadProblem, toPublicProblem, validateProblemShape } from '../../server/problems/bank.ts';
 import { loadSettings } from '../../server/config.ts';
 
@@ -35,5 +39,29 @@ describe('problem bank', () => {
 
   it('loads settings from config/settings.json', () => {
     expect(loadSettings()).toMatchObject({ claudeCommand: 'claude', port: 5174, simRunTimeoutMs: 10000 });
+  });
+
+  it('companies default to an empty list and load as written', () => {
+    expect(loadProblem('tests/fixtures/problems', 'mini').meta.companies).toEqual([]);
+    const dir = mkdtempSync(join(tmpdir(), 'bank-companies-'));
+    cpSync('tests/fixtures/problems/mini', join(dir, 'mini'), { recursive: true });
+    appendFileSync(join(dir, 'mini', 'meta.yaml'), 'companies:\n  - name: Globex\n    source: my onsite\n    note: asked twice\n  - name: Acme\n    source: a friend\n');
+    expect(loadProblem(dir, 'mini').meta.companies).toEqual([
+      { name: 'Globex', source: 'my onsite', note: 'asked twice' },
+      { name: 'Acme', source: 'a friend' },
+    ]);
+  });
+
+  it('flags companies that are not a list of named, sourced, distinct entries', () => {
+    const p = loadProblem('tests/fixtures/problems', 'mini');
+    const withCompanies = (c: unknown) => validateProblemShape({ ...p, meta: { ...p.meta, companies: c as CompanyRef[] } }).join('\n');
+    const BAD = /mini: companies must be a list of \{ name, source, note\? \} entries/;
+    expect(withCompanies('Acme')).toMatch(BAD);
+    expect(withCompanies(['Acme'])).toMatch(BAD);
+    expect(withCompanies([{ name: 'Acme', source: ' ' }])).toMatch(BAD);
+    expect(withCompanies([{ name: '', source: 'x' }])).toMatch(BAD);
+    expect(withCompanies([{ name: 'Acme', source: 'x', note: 3 }])).toMatch(BAD);
+    expect(withCompanies([{ name: 'Acme', source: 'x' }, { name: 'Acme', source: 'y' }])).toMatch(/mini: company "Acme" is listed twice/);
+    expect(withCompanies([{ name: 'Acme', source: 'x' }, { name: 'acme', source: 'y', note: 'n' }])).toBe('');
   });
 });
