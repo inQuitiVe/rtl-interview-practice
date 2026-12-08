@@ -41,18 +41,27 @@ export function saveState(dir: string, s: SessionState): void {
   renameSync(tmp, join(dir, 'state.json'));
 }
 
-/** All readable sessions, newest first. Unreadable or half-created folders are skipped so one bad file can't break the history page. */
-export function listStates(sessionsDir: string): SessionState[] {
+/**
+ * All readable sessions with their folder names, newest first. The folder name is usually the
+ * session id, but a folder copied or restored by hand may differ. Unreadable or half-created folders
+ * are skipped so one bad file can't break the history page.
+ */
+export function listStateDirs(sessionsDir: string): { name: string; state: SessionState }[] {
   if (!existsSync(sessionsDir)) return [];
-  const states: SessionState[] = [];
+  const found: { name: string; state: SessionState }[] = [];
   for (const name of readdirSync(sessionsDir)) {
     const dir = join(sessionsDir, name);
     if (!existsSync(join(dir, 'state.json'))) continue;
     try {
-      states.push(loadState(dir));
+      found.push({ name, state: loadState(dir) });
     } catch {
       // skipped: see doc comment
     }
   }
-  return states.sort((a, b) => (b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)));
+  return found.sort((a, b) => b.state.createdAt.localeCompare(a.state.createdAt) || b.state.id.localeCompare(a.state.id));
+}
+
+/** All readable sessions, newest first (see listStateDirs). */
+export function listStates(sessionsDir: string): SessionState[] {
+  return listStateDirs(sessionsDir).map((f) => f.state);
 }

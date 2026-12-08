@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import type { Mock } from 'vitest';
@@ -208,6 +208,14 @@ describe('engine', () => {
     writeFileSync(join(dirOf(otherId), 'state.json'), JSON.stringify({ ...state, id: otherId, problemId: 'other' }));
     eng.deleteProblemSessions('mini');
     expect(eng.listSessions().map((s) => s.id)).toEqual([otherId]);
+  });
+
+  it('moves a folder whose name differs from its id (a copy restored or duplicated by hand) by its folder name', () => {
+    cpSync(dirOf(id), join(sessionsDir, `${id} copy`), { recursive: true });
+    expect(eng.deleteProblemSessions('mini')).toEqual({ deleted: 2 });
+    expect(readdirSync(sessionsDir)).toEqual(['_deleted']);
+    expect(readdirSync(join(sessionsDir, '_deleted')).sort()).toEqual([id, `${id} copy`]);
+    expect(eng.listSessions()).toEqual([]);
   });
 
   it('adds a suffix when the name is already taken in _deleted', () => {

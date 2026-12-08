@@ -9,7 +9,7 @@ import { extractSceneText } from '../judge/sceneText.ts';
 import type { SimOptions } from '../sim/verilator.ts';
 import { applyGateResult } from './gate.ts';
 import { scorePhases } from './scoring.ts';
-import { createSessionDir, listStates, loadState, saveState } from './store.ts';
+import { createSessionDir, listStateDirs, listStates, loadState, saveState } from './store.ts';
 import { computeTimes } from './timer.ts';
 
 export class PhaseError extends Error { name = 'PhaseError'; }
@@ -333,14 +333,16 @@ export function createEngine(d: EngineDeps): Engine {
     // Synchronous on purpose: no other request can start between the busy check and the moves.
     deleteProblemSessions(problemId) {
       problemOf(problemId);
-      const mine = listStates(s.sessionsDir).filter((st) => st.problemId === problemId);
-      if (mine.some((st) => inFlight.has(st.id))) throw new BusyError('A request for one of these sessions is still running');
+      // By folder name, not state.id: a folder copied or restored by hand can differ from its id. Locked
+      // requests always use the folder named by the id (dirOf), so the name is also the busy key.
+      const mine = listStateDirs(s.sessionsDir).filter((f) => f.state.problemId === problemId);
+      if (mine.some((f) => inFlight.has(f.name))) throw new BusyError('A request for one of these sessions is still running');
       const trash = join(s.sessionsDir, '_deleted');
       if (mine.length) mkdirSync(trash, { recursive: true });
-      for (const st of mine) {
-        let name = st.id;
-        for (let n = 2; existsSync(join(trash, name)); n++) name = `${st.id}-${n}`;
-        renameSync(join(s.sessionsDir, st.id), join(trash, name));
+      for (const { name } of mine) {
+        let target = name;
+        for (let n = 2; existsSync(join(trash, target)); n++) target = `${name}-${n}`;
+        renameSync(join(s.sessionsDir, name), join(trash, target));
       }
       return { deleted: mine.length };
     },
