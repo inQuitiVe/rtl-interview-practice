@@ -1,0 +1,168 @@
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Mock } from 'vitest';
+import type { SimResult } from '../../shared/types.ts';
+import { loadSettings } from '../../server/config.ts';
+import { loadProblem } from '../../server/problems/bank.ts';
+import { ClaudeError } from '../../server/judge/claude.ts';
+import type { Judge } from '../../server/judge/judges.ts';
+import { BusyError, NotFoundError, PhaseError, ValidationError, createEngine, type Engine, type EngineDeps } from '../../server/sessions/engine.ts';
+import type { SimOptions } from '../../server/sim/verilator.ts';
+
+const problem = loadProblem('tests/fixtures/problems', 'mini');
+const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
+const wbInput = { pngBase64: PNG, scene: { elements: [{ id: 't', type: 'text', text: 'WB-NOTE' }] }, ports: 'PORTS', tradeoffs: 'TRADEOFFS' };
+const passSim = async (): Promise<SimResult> => ({ status: 'pass', tests: [{ name: 't', passed: true }], log: 'ok' });
+
+let eng: Engine;
+let id: string;
+let sessionsDir: string;
+let clock: number;
+let judge: { whiteboard: Mock<Judge['whiteboard']>; codeReview: Mock<Judge['codeReview']>; discussion: Mock<Judge['discussion']> };
+let simulate: Mock<EngineDeps['simulate']>;
+let lint: Mock<EngineDeps['lint']>;
+const dirOf = (sid: string) => join(sessionsDir, sid);
+const passWhiteboard = () => eng.submitWhiteboard(id, wbInput);
+
+beforeEach(async () => {
+  sessionsDir = mkdtempSync(join(tmpdir(), 'engine-sessions-'));
+  clock = Date.parse('2026-12-07T10:00:00Z');
+  judge = {
+    whiteboard: vi.fn<Judge['whiteboard']>(async () => ({ missing: [], satisfied: ['A', 'B', 'P'], observations: 'obs' })),
+    codeReview: vi.fn<Judge['codeReview']>(async () => ({ score: 4, comments: 'c', met: [], unmet: [] })),
+    discussion: vi.fn<Judge['discussion']>(async () => ({ score: 3, feedback: 'f', met: ['param'], unmet: ['width'] })),
+  };
+  simulate = vi.fn<EngineDeps['simulate']>(passSim);
+  lint = vi.fn<EngineDeps['lint']>(async () => ['%Warning-X: lint']);
+  eng = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [problem], judge, simulate, lint, now: () => clock });
+  ({ id } = (await eng.start('mini')).state);
+});
+
+describe('engine', () => {
+  it('rejects empty Ports or Tradeoffs without consuming a round', async () => {
+    await expect(eng.submitWhiteboard(id, { ...wbInput, ports: '  ' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(eng.submitWhiteboard(id, { ...wbInput, tradeoffs: '' })).rejects.toBeInstanceOf(ValidationError);
+    expect(eng.view(id).state.whiteboard.round).toBe(0);
+    expect(judge.whiteboard).not.toHaveBeenCalled();
+  });
+
+  it('a judge failure keeps the round and records the pause', async () => {
+    judge.whiteboard.mockRejectedValueOnce(new ClaudeError('timeout', 'timeout'));
+    await expect(eng.submitWhiteboard(id, wbInput)).rejects.toMatchObject({ kind: 'timeout' });
+    const s = eng.view(id).state;
+    expect(s.whiteboard.round).toBe(0);
+    expect(s.events.map((e) => e.type)).toEqual(expect.arrayContaining(['ai_start', 'ai_end']));
+  });
+
+  it('a second submit while one is in flight is BusyError', async () => {
+    const first = eng.submitWhiteboard(id, wbInput);
+    await expect(eng.submitWhiteboard(id, wbInput)).rejects.toBeInstanceOf(BusyError);
+    await first;
+  });
+
+  it('rtl before passing the whiteboard is PhaseError', async () => await expect(eng.submitRtl(id, 'x')).rejects.toBeInstanceOf(PhaseError));
+
+  it('saves the whiteboard round files and passes the scene text and PNG to the judge', async () => {
+    await passWhiteboard();
+    for (const f of ['whiteboard-r1.png', 'whiteboard-r1.excalidraw', 'whiteboard-r1.fields.json']) expect(existsSync(join(dirOf(id), f))).toBe(true);
+    expect(JSON.parse(readFileSync(join(dirOf(id), 'whiteboard-r1.fields.json'), 'utf8'))).toEqual({ ports: 'PORTS', tradeoffs: 'TRADEOFFS' });
+    expect(judge.whiteboard).toHaveBeenCalledWith(expect.objectContaining({ round: 1, ports: 'PORTS', sceneText: expect.stringContaining('WB-NOTE'), pngPath: join(dirOf(id), 'whiteboard-r1.png') }));
+    expect(eng.latestWhiteboard(id)).toEqual({ scene: wbInput.scene, ports: 'PORTS', tradeoffs: 'TRADEOFFS' });
+  });
+
+  it('compile error counts an attempt and stays in rtl', async () => {
+    await passWhiteboard();
+    simulate.mockResolvedValueOnce({ status: 'compile_error', tests: [], log: 'err' });
+    const { view } = await eng.submitRtl(id, 'bad');
+    expect(view.state).toMatchObject({ phase: 'rtl', rtl: { attempts: 1, passed: false } });
+    expect(existsSync(join(dirOf(id), 'rtl-attempt-1.sv'))).toBe(true);
+    expect(readFileSync(join(dirOf(id), 'sim-attempt-1.log'), 'utf8')).toContain('err');
+  });
+
+  it('keeps the waveform under the attempt name and lints the passing file', async () => {
+    await passWhiteboard();
+    simulate.mockImplementationOnce(async (o: SimOptions) => {
+      writeFileSync(join(o.workDir, 'wave.vcd'), '$date');
+      return { status: 'pass', tests: [{ name: 't', passed: true }], log: 'ok', vcdPath: join(o.workDir, 'wave.vcd') };
+    });
+    const { sim, view } = await eng.submitRtl(id, 'GOOD');
+    expect(sim.vcdPath).toBe('sim-attempt-1.vcd');
+    expect(existsSync(join(dirOf(id), 'sim-attempt-1.vcd'))).toBe(true);
+    expect(simulate).toHaveBeenCalledWith(expect.objectContaining({ tbDir: join(problem.dir, 'tb'), rtlFiles: [join(dirOf(id), 'rtl-attempt-1.sv')] }));
+    expect(lint).toHaveBeenCalledWith([join(dirOf(id), 'rtl-attempt-1.sv')], 'dummy');
+    expect(view.state.rtl).toMatchObject({ passed: true, lastPassingFile: 'rtl-attempt-1.sv', lintWarnings: ['%Warning-X: lint'] });
+  });
+
+  it('full flow: review, code follow-up starts from passing RTL, discussion shows reference points, observations only at done', async () => {
+    await passWhiteboard();
+    expect(eng.view(id).state.whiteboard.observations).toEqual([]);
+    await eng.submitRtl(id, 'GOOD');
+    expect(eng.view(id).state.phase).toBe('review');
+    await eng.runReview(id);
+    expect(judge.codeReview).toHaveBeenCalledWith(expect.objectContaining({ rtlCode: 'GOOD', lintWarnings: ['%Warning-X: lint'] }));
+    expect(eng.view(id).currentFollowup).toMatchObject({ index: 0, type: 'code', starterCode: 'GOOD' });
+    await eng.submitFollowup(id, 0, { code: 'GOOD2', notes: 'my notes' });
+    expect(simulate).toHaveBeenLastCalledWith(expect.objectContaining({ tbDir: join(problem.dir, 'followups', '01-code', 'tb') }));
+    expect(eng.view(id).currentFollowup).toMatchObject({ index: 1, type: 'discussion', prompt: problem.followups[1].prompt });
+    const v = (await eng.submitFollowup(id, 1, { answer: 'my answer' })).view;
+    expect(v.state.phase).toBe('done');
+    expect(v.state.followups[0]).toMatchObject({ passed: true, notes: 'my notes', lastPassingFile: 'followup-01/rtl-attempt-1.sv' });
+    expect(v.state.followups[1].referencePoints!.length).toBeGreaterThan(0);
+    expect(readFileSync(join(dirOf(id), 'followup-02', 'answer.md'), 'utf8')).toBe('my answer');
+    expect(v.state.whiteboard.observations).toEqual(['obs']);
+    expect(v.scores).toMatchObject({ whiteboard: 5, rtl: 5, review: 4, followups: [5, 3] });
+  });
+
+  it('appeal passes a failed round and is flagged', async () => {
+    judge.whiteboard.mockResolvedValueOnce({ missing: ['A'], satisfied: [], observations: '' });
+    await eng.submitWhiteboard(id, wbInput);
+    const v = await eng.appeal(id);
+    expect(v.state).toMatchObject({ phase: 'rtl', whiteboard: { appealed: true, passed: true } });
+    expect(eng.listSessions()[0].flags).toContain('appealed');
+  });
+
+  it('appeal before any failed round is PhaseError', async () => await expect(eng.appeal(id)).rejects.toBeInstanceOf(PhaseError));
+
+  it('empty follow-up input is ValidationError', async () => {
+    await passWhiteboard();
+    await eng.submitRtl(id, 'GOOD');
+    await eng.runReview(id);
+    await expect(eng.submitFollowup(id, 0, { code: '  ' })).rejects.toBeInstanceOf(ValidationError);
+    await eng.submitFollowup(id, 0, { code: 'GOOD2' });
+    await expect(eng.submitFollowup(id, 1, { answer: '' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(eng.submitFollowup(id, 0, { code: 'again' })).rejects.toBeInstanceOf(PhaseError);
+  });
+
+  it('does not reveal future follow-ups or missed plus points before the end', async () => {
+    judge.whiteboard.mockResolvedValueOnce({ missing: ['P'], satisfied: ['A', 'B'], observations: 'obs' });
+    await passWhiteboard();
+    const json = JSON.stringify(eng.view(id));
+    for (const f of problem.followups) {
+      expect(json).not.toContain(f.prompt);
+      expect(json).not.toContain(`"id":"${f.id}"`);
+    }
+    expect(eng.view(id).state.whiteboard.missingPlus).toEqual([]);
+  });
+
+  it('times exclude AI wait, and summaries report flags and best time', async () => {
+    judge.whiteboard.mockImplementationOnce(async () => {
+      clock += 60_000; // the AI takes a minute
+      return { missing: [], satisfied: ['A', 'B', 'P'], observations: '' };
+    });
+    clock += 30_000;
+    await passWhiteboard();
+    clock += 11 * 60_000; // past the 10-minute suggested time
+    const v = eng.view(id);
+    expect(v.times.byPhase.whiteboard).toEqual({ activeMs: 30_000, aiWaitMs: 60_000 });
+    expect(v.times.overtime).toBe(true);
+    expect(eng.listSessions()[0]).toMatchObject({ id, problemId: 'mini', title: problem.meta.title, whiteboardRounds: 1, flags: ['overtime'] });
+    expect(eng.listProblems()[0]).toMatchObject({ meta: { id: 'mini' }, attempts: 1, lastPracticedAt: expect.any(String) });
+  });
+
+  it('unknown ids are NotFoundError', async () => {
+    expect(() => eng.view('nope')).toThrow(NotFoundError);
+    expect(() => eng.view('../etc')).toThrow(NotFoundError);
+    await expect(eng.start('no-such-problem')).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
