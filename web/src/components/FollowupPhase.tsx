@@ -53,7 +53,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
     setPending(true);
     setError(null);
     try {
-      onView(await api.giveUp(id));
+      onView(await api.giveUp(id, `followup-${cf.index}`));
     } catch (e) {
       setError({ message: (e as Error).message, retry: false });
       if (e instanceof ApiError && e.status === 409) await api.getSession(id).then(onView, () => {});

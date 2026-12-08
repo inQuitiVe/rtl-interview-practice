@@ -56,7 +56,8 @@ export const api = {
   heartbeat: (id: string) => request<{ away: boolean }>('POST', `${s(id)}/heartbeat`),
   appeal: (id: string) => request<SessionView>('POST', `${s(id)}/appeal`),
   submitRtl: (id: string, code: string) => request<{ view: SessionView; sim: SimResult }>('POST', `${s(id)}/rtl`, { code }),
-  giveUp: (id: string) => request<SessionView>('POST', `${s(id)}/give-up`),
+  /** `phase` is the phase being given up, so a stale page cannot give up a later one. */
+  giveUp: (id: string, phase: string) => request<SessionView>('POST', `${s(id)}/give-up`, { phase }),
   runReview: (id: string) => request<SessionView>('POST', `${s(id)}/review`),
   submitFollowup: (id: string, index: number, body: FollowupBody) => request<{ view: SessionView; sim?: SimResult }>('POST', `${s(id)}/followups/${index}`, body),
   /** URL of a session file such as "sim-attempt-2.vcd" or "followup-01/sim-attempt-1.vcd". */

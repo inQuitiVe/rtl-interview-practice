@@ -36,7 +36,7 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
   });
   const giveUp = () => {
     if (!window.confirm('Give up on the RTL? It is recorded as not passed, the code review is skipped, and the session moves on.')) return;
-    return run(async () => onView(await api.giveUp(id)));
+    return run(async () => onView(await api.giveUp(id, 'rtl')));
   };
 
   return (

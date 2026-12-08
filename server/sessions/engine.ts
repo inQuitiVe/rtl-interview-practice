@@ -37,7 +37,7 @@ export interface Engine {
   submitRtl(id: string, code: string): Promise<{ view: SessionView; sim: SimResult }>;
   runReview(id: string): Promise<SessionView>;
   /** Gives up on the RTL phase or a code follow-up: recorded as not passed, the session moves on. PhaseError elsewhere. */
-  giveUp(id: string): Promise<SessionView>;
+  giveUp(id: string, phase: string): Promise<SessionView>;
   submitFollowup(id: string, index: number, i: { code?: string; answer?: string; notes?: string }): Promise<{ view: SessionView; sim?: SimResult }>;
   latestWhiteboard(id: string): { scene: unknown; ports: string; tradeoffs: string } | null;
   listProblems(): ProblemSummary[];
@@ -328,9 +328,10 @@ export function createEngine(d: EngineDeps): Engine {
       });
     },
 
-    giveUp(id) {
+    giveUp(id, phase) {
       return locked(id, async () => {
         const { dir, state, problem } = load(id);
+        if (state.phase !== phase) throw new PhaseError('This session is no longer in that phase');
         const index = followupIndexOf(state.phase);
         if (state.phase === 'rtl') {
           state.rtl.gaveUp = true;

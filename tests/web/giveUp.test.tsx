@@ -38,12 +38,21 @@ describe('Give up', () => {
 
   it('after confirming hands the next view to the page', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.spyOn(api, 'giveUp').mockResolvedValue(nextView);
+    const giveUp = vi.spyOn(api, 'giveUp').mockResolvedValue(nextView);
     const onView = vi.fn();
     render(<RtlPhase view={rtlView} onView={onView} lastSim={null} onSim={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Give up' }));
     await waitFor(() => expect(onView).toHaveBeenCalledWith(nextView));
+    expect(giveUp).toHaveBeenCalledWith('2026-12-07T100000_mini', 'rtl');
     expect(confirm).toHaveBeenCalledWith('Give up on the RTL? It is recorded as not passed, the code review is skipped, and the session moves on.');
+  });
+
+  it('a code follow-up gives up its own phase', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const giveUp = vi.spyOn(api, 'giveUp').mockResolvedValue(nextView);
+    render(<FollowupPhase view={codeFollowupView} onView={vi.fn()} onFinished={vi.fn()} setWaiting={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Give up' }));
+    await waitFor(() => expect(giveUp).toHaveBeenCalledWith('2026-12-07T100000_mini', 'followup-0'));
   });
 
   it('a code follow-up offers Give up; a discussion follow-up does not', () => {

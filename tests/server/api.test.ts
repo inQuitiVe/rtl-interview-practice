@@ -67,7 +67,18 @@ describe('HTTP API', () => {
 
   it('POST /api/sessions/:id/give-up on a session still on the whiteboard is 409', async () => {
     const { state } = await engine.start('mini');
-    expect((await post(`/api/sessions/${state.id}/give-up`)).statusCode).toBe(409);
+    expect((await post(`/api/sessions/${state.id}/give-up`, { phase: 'whiteboard' })).statusCode).toBe(409);
+  });
+
+  it('POST /api/sessions/:id/give-up for a phase the session is not in is 409', async () => {
+    const { state } = await engine.start('mini');
+    expect((await post(`/api/sessions/${state.id}/give-up`, { phase: 'rtl' })).statusCode).toBe(409);
+  });
+
+  it('POST /api/sessions/:id/give-up without a phase is 400', async () => {
+    const { state } = await engine.start('mini');
+    expect((await post(`/api/sessions/${state.id}/give-up`)).statusCode).toBe(400);
+    expect((await post(`/api/sessions/${state.id}/give-up`, {})).statusCode).toBe(400);
   });
 
   it('POST /api/sessions/:id/heartbeat answers { away: false } for an open session', async () => {

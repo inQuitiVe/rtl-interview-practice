@@ -203,9 +203,11 @@ describe('engine', () => {
 
   it('every request for the session is a sign of life', async () => {
     clock += 90_000;
-    eng.view(id);
+    eng.view(id); // a view is a sign of life, so the next gap starts here
     clock += 90_000;
-    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(180_000);
+    expect(eng.heartbeat(id)).toEqual({ away: false }); // 90 s since the view, under the 2-minute limit
+    clock += 3_600_000; // an hour with no request at all
+    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(180_000); // the hour is not counted
   });
 
   it('an in-progress session nobody has open stops growing in the listings', async () => {
@@ -294,7 +296,7 @@ describe('engine', () => {
     await passWhiteboard();
     simulate.mockImplementationOnce(failSim);
     await eng.submitRtl(id, 'BAD');
-    const v = await eng.giveUp(id);
+    const v = await eng.giveUp(id, 'rtl');
     expect(v.state.phase).toBe('followup-0');
     expect(v.state.rtl).toMatchObject({ passed: false, gaveUp: true, attempts: 1 });
     expect(v.currentFollowup).toMatchObject({ index: 0, starterCode: 'BAD' });
@@ -305,14 +307,14 @@ describe('engine', () => {
 
   it('giving up on RTL before any run leaves the follow-up without starter code', async () => {
     await passWhiteboard();
-    expect((await eng.giveUp(id)).currentFollowup!.starterCode).toBeUndefined();
+    expect((await eng.giveUp(id, 'rtl')).currentFollowup!.starterCode).toBeUndefined();
   });
 
   it('giving up on a code follow-up moves to the next follow-up', async () => {
     await passWhiteboard();
     await eng.submitRtl(id, 'GOOD');
     await eng.runReview(id);
-    const v = await eng.giveUp(id);
+    const v = await eng.giveUp(id, 'followup-0');
     expect(v.state.phase).toBe('followup-1');
     expect(v.state.followups[0]).toMatchObject({ passed: false, gaveUp: true });
     expect(eng.listSessions()[0].flags).toContain('gave-up-followup-1');
@@ -320,8 +322,8 @@ describe('engine', () => {
 
   it('a finished session with a gave-up phase counts as an attempt but sets no best time', async () => {
     await passWhiteboard();
-    await eng.giveUp(id); // RTL
-    await eng.giveUp(id); // code follow-up
+    await eng.giveUp(id, 'rtl');
+    await eng.giveUp(id, 'followup-0');
     await eng.submitFollowup(id, 1, { answer: 'a' });
     expect(eng.view(id).state.phase).toBe('done');
     const summary = eng.listProblems()[0];
@@ -330,10 +332,19 @@ describe('engine', () => {
   });
 
   it('giving up is refused on the whiteboard and on a discussion follow-up', async () => {
-    await expect(eng.giveUp(id)).rejects.toBeInstanceOf(PhaseError);
+    await expect(eng.giveUp(id, 'whiteboard')).rejects.toBeInstanceOf(PhaseError);
     await passWhiteboard();
-    await eng.giveUp(id);
-    await eng.giveUp(id);
-    await expect(eng.giveUp(id)).rejects.toBeInstanceOf(PhaseError); // followup-1 is a discussion
+    await eng.giveUp(id, 'rtl');
+    await eng.giveUp(id, 'followup-0');
+    await expect(eng.giveUp(id, 'followup-1')).rejects.toBeInstanceOf(PhaseError); // followup-1 is a discussion
+  });
+
+  it('giving up names its phase: a request for a phase the session has left is refused and changes nothing', async () => {
+    await passWhiteboard();
+    await eng.giveUp(id, 'rtl'); // now in followup-0, a code follow-up
+    await expect(eng.giveUp(id, 'rtl')).rejects.toBeInstanceOf(PhaseError);
+    const v = eng.view(id);
+    expect(v.state.phase).toBe('followup-0');
+    expect(v.state.followups[0].gaveUp).toBeFalsy();
   });
 });
