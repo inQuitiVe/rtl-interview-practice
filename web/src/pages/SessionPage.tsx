@@ -32,10 +32,11 @@ export function SessionPage() {
   const loaded = view !== null;
   useEffect(() => {
     if (!loaded) return;
+    let active = true; // an answer that arrives after the page moved on must not touch it
     const beat = () => {
       api.heartbeat(id).then(
         (r) => {
-          if (r.away) api.getSession(id).then(setView, () => {});
+          if (r.away && active) api.getSession(id).then((v) => active && setView(v), () => {});
         },
         () => {},
       );
@@ -46,6 +47,7 @@ export function SessionPage() {
     const timer = setInterval(beat, 30_000);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
+      active = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };

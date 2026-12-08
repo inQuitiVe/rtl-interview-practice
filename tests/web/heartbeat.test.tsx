@@ -69,4 +69,18 @@ describe('session page heartbeat', () => {
     await vi.advanceTimersByTimeAsync(30_000);
     expect(screen.queryByText('offline')).toBeNull();
   });
+
+  it('ignores a heartbeat answer that arrives after the page unmounted', async () => {
+    const get = vi.spyOn(api, 'getSession').mockResolvedValue(rtlView);
+    let answer: (r: { away: boolean }) => void = () => {};
+    const beat = vi.spyOn(api, 'heartbeat').mockReturnValue(new Promise((res) => (answer = res)));
+    const { unmount } = renderAt('/session/S1');
+    await screen.findByRole('button', { name: 'Run testbench' });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(beat).toHaveBeenCalledTimes(1);
+    unmount();
+    answer({ away: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
 });
