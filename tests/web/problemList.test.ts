@@ -1,8 +1,8 @@
 import type { Difficulty, ProblemSummary } from '../../shared/types.ts';
-import { filterAndSortProblems } from '../../web/src/lib/problemList.ts';
+import { allCompanies, filterAndSortProblems } from '../../web/src/lib/problemList.ts';
 
-const P = (id: string, o: { attempts?: number; lastPracticedAt?: string; tags?: string[]; difficulty?: Difficulty } = {}): ProblemSummary => ({
-  meta: { id, title: id.toUpperCase(), difficulty: o.difficulty ?? 'easy', tags: o.tags ?? [], companies: [], suggestedMinutes: 10, topModule: 'm' },
+const P = (id: string, o: { attempts?: number; lastPracticedAt?: string; tags?: string[]; difficulty?: Difficulty; companies?: string[] } = {}): ProblemSummary => ({
+  meta: { id, title: id.toUpperCase(), difficulty: o.difficulty ?? 'easy', tags: o.tags ?? [], companies: (o.companies ?? []).map((name) => ({ name, source: 'test' })), suggestedMinutes: 10, topModule: 'm' },
   attempts: o.attempts ?? 0,
   ...(o.lastPracticedAt ? { lastPracticedAt: o.lastPracticedAt } : {}),
 });
@@ -28,4 +28,16 @@ describe('filterAndSortProblems', () => {
     filterAndSortProblems(list, { sort: 'least-recent' });
     expect(list).toEqual(copy);
   });
+});
+
+it('filters by company, combined with the other filters', () => {
+  const l = [P('a', { companies: ['Acme'], tags: ['fsm'] }), P('b', { companies: ['Globex', 'Acme'] }), P('c')];
+  expect(filterAndSortProblems(l, { company: 'Acme', sort: 'never-attempted' }).map((p) => p.meta.id)).toEqual(['a', 'b']);
+  expect(filterAndSortProblems(l, { company: 'Acme', tag: 'fsm', sort: 'never-attempted' }).map((p) => p.meta.id)).toEqual(['a']);
+  expect(filterAndSortProblems(l, { company: 'Globex', tag: 'fsm', sort: 'never-attempted' })).toEqual([]);
+});
+
+it('allCompanies lists every company once, sorted', () => {
+  expect(allCompanies([P('a', { companies: ['Globex', 'Acme'] }), P('b', { companies: ['Acme'] }), P('c')])).toEqual(['Acme', 'Globex']);
+  expect(allCompanies([P('c')])).toEqual([]);
 });

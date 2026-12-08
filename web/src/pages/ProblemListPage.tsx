@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Difficulty, ProblemSummary } from '../../../shared/types.ts';
 import { api } from '../api.ts';
-import { allTags, filterAndSortProblems, type ProblemSort } from '../lib/problemList.ts';
+import { allCompanies, allTags, filterAndSortProblems, type ProblemSort } from '../lib/problemList.ts';
 import { formatElapsed } from '../lib/timer.ts';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
@@ -13,6 +13,7 @@ export function ProblemListPage() {
   const [error, setError] = useState<string | null>(null);
   const [tag, setTag] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('');
+  const [company, setCompany] = useState('');
   const [sort, setSort] = useState<ProblemSort>('never-attempted');
   const [starting, setStarting] = useState<string | null>(null);
 
@@ -21,8 +22,8 @@ export function ProblemListPage() {
   }, []);
 
   const shown = useMemo(
-    () => (problems ? filterAndSortProblems(problems, { tag: tag || undefined, difficulty: difficulty || undefined, sort }) : []),
-    [problems, tag, difficulty, sort],
+    () => (problems ? filterAndSortProblems(problems, { tag: tag || undefined, difficulty: difficulty || undefined, company: company || undefined, sort }) : []),
+    [problems, tag, difficulty, company, sort],
   );
 
   async function start(problemId: string) {
@@ -60,6 +61,15 @@ export function ProblemListPage() {
           </select>
         </label>
         <label>
+          Company
+          <select value={company} onChange={(e) => setCompany(e.target.value)}>
+            <option value="">All</option>
+            {allCompanies(problems ?? []).map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        <label>
           Sort
           <select value={sort} onChange={(e) => setSort(e.target.value as ProblemSort)}>
             <option value="never-attempted">Never attempted first</option>
@@ -76,6 +86,7 @@ export function ProblemListPage() {
               <th>Problem</th>
               <th>Difficulty</th>
               <th>Tags</th>
+              <th>Companies</th>
               <th>Attempts</th>
               <th>Last practiced</th>
               <th>Best time</th>
@@ -88,6 +99,16 @@ export function ProblemListPage() {
                 <td>{p.meta.title}</td>
                 <td><span className={`badge ${p.meta.difficulty}`}>{p.meta.difficulty}</span></td>
                 <td>{p.meta.tags.join(', ')}</td>
+                <td>
+                  {p.meta.companies.length === 0
+                    ? '—'
+                    : p.meta.companies.map((c, i) => (
+                        <Fragment key={c.name}>
+                          {i > 0 && ', '}
+                          <span title={c.note ? `${c.source} — ${c.note}` : c.source}>{c.name}</span>
+                        </Fragment>
+                      ))}
+                </td>
                 <td>{p.attempts}</td>
                 <td>{p.lastPracticedAt ? new Date(p.lastPracticedAt).toLocaleDateString() : 'never'}</td>
                 <td>{p.bestTotalMs !== undefined ? formatElapsed(p.bestTotalMs) : '—'}</td>
@@ -100,7 +121,7 @@ export function ProblemListPage() {
             ))}
             {shown.length === 0 && (
               <tr>
-                <td colSpan={7}>No problems match these filters.</td>
+                <td colSpan={8}>No problems match these filters.</td>
               </tr>
             )}
           </tbody>
