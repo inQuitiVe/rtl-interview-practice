@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Difficulty, ProblemSummary } from '../../../shared/types.ts';
+import type { Difficulty, ProblemSummary, TodayPicks } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { TodayBanner } from '../components/TodayBanner.tsx';
 import { ProblemCard } from '../components/ProblemCard.tsx';
 import { allCompanies, allTags, filterAndSortProblems, type ProblemSort } from '../lib/problemList.ts';
 
@@ -10,6 +11,7 @@ const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 export function ProblemListPage() {
   const navigate = useNavigate();
   const [problems, setProblems] = useState<ProblemSummary[] | null>(null);
+  const [picks, setPicks] = useState<TodayPicks | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tag, setTag] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('');
@@ -20,6 +22,7 @@ export function ProblemListPage() {
 
   useEffect(() => {
     api.listProblems().then(setProblems, (e: Error) => setError(e.message));
+    api.today().then(setPicks, () => {});
   }, []);
 
   const shown = useMemo(
@@ -41,6 +44,7 @@ export function ProblemListPage() {
 
   return (
     <section className="problem-page">
+      {problems && picks && <TodayBanner problems={problems} picks={picks} now={now} onStart={start} starting={starting} />}
       <h2>All problems</h2>
       <div className="filters">
         <div role="group" aria-label="Difficulty" className="chips">

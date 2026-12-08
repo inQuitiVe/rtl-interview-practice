@@ -15,6 +15,10 @@ const LFSR = S('lfsr', 'LFSR');
 const page = () => render(<MemoryRouter><ProblemListPage /></MemoryRouter>);
 const options = (el: HTMLElement) => [...el.querySelectorAll('option')].map((o) => o.textContent);
 
+beforeEach(() => {
+  vi.spyOn(api, 'today').mockResolvedValue({});
+});
+
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();

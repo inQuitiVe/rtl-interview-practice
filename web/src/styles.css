@@ -105,3 +105,16 @@ button.chip[aria-pressed='true'], button.chip[aria-pressed='true']:hover:not(:di
 .card-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .tag { font-size: 0.75rem; padding: 0.1rem 0.45rem; border-radius: 6px; background: #f5f5f4; color: #57534e; }
 .card-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+
+.today { background: linear-gradient(135deg, #1e1b4b, #4338ca 70%, #6d28d9); color: #fff; border-radius: 16px; padding: 18px 20px; margin-bottom: 1.5rem; }
+.today h1 { margin: 0; font-size: 1.4rem; }
+.today-sub { margin: 0.2rem 0 1rem; color: #c7d2fe; }
+.today-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+@media (max-width: 700px) { .today-picks { grid-template-columns: 1fr; } }
+.today-pick { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 14px; }
+.today-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: #a5b4fc; }
+.today-pick h3 { margin: 0; font-size: 1.05rem; }
+.today-meta { margin: 0; font-size: 0.85rem; color: #e0e7ff; }
+.today-empty { margin: 0; color: #c7d2fe; }
+.today-pick button { margin-top: auto; background: #fff; color: #312e81; border-color: #fff; border-radius: 999px; }
+.today-pick button:hover:not(:disabled) { background: #e0e7ff; border-color: #e0e7ff; }
