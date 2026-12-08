@@ -5,3 +5,4 @@ logs/
 *.vcd
 web/dist/
 .superpowers/
+*.log
