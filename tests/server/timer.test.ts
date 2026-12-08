@@ -28,6 +28,26 @@ describe('computeTimes', () => {
   });
 
   it('counts nothing before the first phase starts', () => {
-    expect(computeTimes([], 50_000)).toEqual({ byPhase: {}, totalActiveMs: 0 });
+    expect(computeTimes([], 50_000)).toEqual({ byPhase: {}, totalActiveMs: 0, aiOpen: false });
+  });
+
+  it('a phase change closes an AI interval left open by a failed call', () => {
+    const t = computeTimes(
+      [
+        { at: 0, type: 'phase_start', phase: 'whiteboard' },
+        { at: 10_000, type: 'ai_start', phase: 'whiteboard' },
+        { at: 20_000, type: 'phase_start', phase: 'rtl' },
+      ],
+      50_000,
+    );
+    expect(t.byPhase.whiteboard).toEqual({ activeMs: 10_000, aiWaitMs: 10_000 });
+    expect(t.byPhase.rtl).toEqual({ activeMs: 30_000, aiWaitMs: 0 });
+    expect(t.aiOpen).toBe(false);
+  });
+
+  it('reports whether an AI interval is still open', () => {
+    const started: TimerEvent[] = [{ at: 0, type: 'phase_start', phase: 'review' }, { at: 1_000, type: 'ai_start', phase: 'review' }];
+    expect(computeTimes(started, 5_000).aiOpen).toBe(true);
+    expect(computeTimes([...started, { at: 2_000, type: 'ai_end', phase: 'review' }], 5_000).aiOpen).toBe(false);
   });
 });

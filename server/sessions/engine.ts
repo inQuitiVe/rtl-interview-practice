@@ -89,16 +89,18 @@ export function createEngine(d: EngineDeps): Engine {
     }
   }
 
-  /** Brackets a judge call with ai_start/ai_end (the timer pauses) and saves state on both sides. */
+  /**
+   * Brackets a judge call with ai_start/ai_end (the timer pauses) and saves state on both sides.
+   * A failed call records no ai_end: the clock stays paused while the error and Retry are shown
+   * (spec §6.4), until a later call succeeds or the phase changes.
+   */
   async function withAi<T>(dir: string, state: SessionState, fn: () => Promise<T>): Promise<T> {
     state.events.push({ at: d.now(), type: 'ai_start', phase: state.phase });
     saveState(dir, state);
-    try {
-      return await fn();
-    } finally {
-      state.events.push({ at: d.now(), type: 'ai_end', phase: state.phase });
-      saveState(dir, state);
-    }
+    const result = await fn();
+    state.events.push({ at: d.now(), type: 'ai_end', phase: state.phase });
+    saveState(dir, state);
+    return result;
   }
 
   /** Runs one testbench attempt from `subdir` ('' or 'followup-NN'); files are named for the attempt. */
@@ -157,6 +159,7 @@ export function createEngine(d: EngineDeps): Engine {
         overtime: t.totalActiveMs > problem.meta.suggestedMinutes * 60_000,
         currentPhaseStartedAt: phaseStarts.at(-1)?.at ?? now,
         aiWaitMsInCurrentPhase: t.byPhase[raw.phase]?.aiWaitMs ?? 0,
+        pausedForAi: t.aiOpen,
       },
       scores: scorePhases(raw, problem.rubric),
     };

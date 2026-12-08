@@ -56,12 +56,28 @@ describe('engine', () => {
     expect(judge.whiteboard).not.toHaveBeenCalled();
   });
 
-  it('a judge failure keeps the round and records the pause', async () => {
-    judge.whiteboard.mockRejectedValueOnce(new ClaudeError('timeout', 'timeout'));
+  it('a judge failure keeps the round, and the clock stays paused until a retry succeeds (spec §6.4)', async () => {
+    clock += 60_000; // a minute of whiteboard work
+    judge.whiteboard.mockImplementationOnce(async () => {
+      clock += 30_000;
+      throw new ClaudeError('timeout', 'timeout');
+    });
     await expect(eng.submitWhiteboard(id, wbInput)).rejects.toMatchObject({ kind: 'timeout' });
-    const s = eng.view(id).state;
-    expect(s.whiteboard.round).toBe(0);
-    expect(s.events.map((e) => e.type)).toEqual(expect.arrayContaining(['ai_start', 'ai_end']));
+    expect(eng.view(id).state.whiteboard.round).toBe(0);
+    clock += 600_000; // the error and Retry stay on screen for ten minutes
+    let v = eng.view(id);
+    expect(v.times.pausedForAi).toBe(true);
+    expect(v.times.byPhase.whiteboard).toEqual({ activeMs: 60_000, aiWaitMs: 630_000 });
+    judge.whiteboard.mockImplementationOnce(async () => {
+      clock += 20_000;
+      return { missing: [], satisfied: ['A', 'B', 'P'], observations: 'obs' };
+    });
+    await passWhiteboard();
+    clock += 5_000;
+    v = eng.view(id);
+    expect(v.times.pausedForAi).toBe(false);
+    expect(v.times.byPhase.whiteboard).toEqual({ activeMs: 60_000, aiWaitMs: 650_000 });
+    expect(v.times.byPhase.rtl).toEqual({ activeMs: 5_000, aiWaitMs: 0 });
   });
 
   it('a second submit while one is in flight is BusyError', async () => {

@@ -41,6 +41,8 @@ export interface SessionView {
   times: {
     byPhase: Partial<Record<PhaseKey, PhaseTime>>; totalActiveMs: number; overtime: boolean;
     currentPhaseStartedAt: number; aiWaitMsInCurrentPhase: number;
+    /** An AI call is running, or the last one failed and no retry has succeeded yet: the clock is paused. */
+    pausedForAi: boolean;
   };
   scores: PhaseScores;
 }

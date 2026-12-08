@@ -39,7 +39,9 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
     } catch (e) {
       const aiFailed = e instanceof ApiError && e.status === 502;
       setError({ message: aiFailed ? 'AI grading failed' : (e as Error).message, retry: aiFailed });
-      if (e instanceof ApiError && e.status === 409) api.getSession(id).then(onView, () => {});
+      // After a conflict, or a failed AI call (the server then keeps the clock paused), reload the session
+      // before the timer stops waiting, so it never appears to run.
+      if (e instanceof ApiError && (e.status === 409 || aiFailed)) await api.getSession(id).then(onView, () => {});
     } finally {
       setPending(false);
       if (!isCode) setWaiting(false);

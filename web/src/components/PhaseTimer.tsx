@@ -7,8 +7,9 @@ export const phaseLabel = (phase: string): string =>
   PHASE_LABELS[phase] ?? (phase.startsWith('followup-') ? `Follow-up ${Number(phase.slice('followup-'.length)) + 1}` : phase);
 
 /**
- * Ticks every second. While an AI request is pending the clock is frozen (the server excludes
- * that time too) and the timer says so.
+ * Ticks every second. While an AI request from this page is pending the clock is frozen (the server
+ * excludes that time too). When the view itself says the session is paused for the AI (a failed call
+ * not yet retried, or a call still running from before a reload), it shows the server's frozen times.
  */
 export function PhaseTimer({ view, waiting }: { view: SessionView; waiting: boolean }) {
   const [now, setNow] = useState(() => Date.now());
@@ -25,8 +26,9 @@ export function PhaseTimer({ view, waiting }: { view: SessionView; waiting: bool
   if (!waiting) frozenAt.current = null;
   const at = frozenAt.current ?? now;
 
-  const phaseMs = done ? 0 : liveElapsedMs(view, at);
-  const totalMs = done ? view.times.totalActiveMs : liveTotalMs(view, at);
+  const paused = !done && view.times.pausedForAi;
+  const phaseMs = done ? 0 : paused ? (view.times.byPhase[view.state.phase]?.activeMs ?? 0) : liveElapsedMs(view, at);
+  const totalMs = done || paused ? view.times.totalActiveMs : liveTotalMs(view, at);
   const limitMs = view.problem.meta.suggestedMinutes * 60_000;
 
   return (
@@ -39,7 +41,7 @@ export function PhaseTimer({ view, waiting }: { view: SessionView; waiting: bool
       <span>
         Total <strong>{formatElapsed(totalMs)}</strong> / {view.problem.meta.suggestedMinutes} min
       </span>
-      {waiting && <span className="waiting">Waiting for AI…</span>}
+      {waiting ? <span className="waiting">Waiting for AI…</span> : paused && <span className="waiting">Clock paused until the AI answers</span>}
       {totalMs > limitMs && <span className="overtime-label">overtime</span>}
     </div>
   );

@@ -53,9 +53,10 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
     [flushScene],
   );
 
-  const reloadOnConflict = (e: unknown) => {
-    if (e instanceof ApiError && e.status === 409) api.getSession(id).then(onView, () => {});
-  };
+  // Reload after a conflict, or after a failed AI call: the server then keeps the clock paused, and the
+  // reloaded view lets the timer show it.
+  const reloadAfter = (e: unknown): Promise<void> =>
+    e instanceof ApiError && (e.status === 409 || e.status === 502) ? api.getSession(id).then(onView, () => {}) : Promise.resolve();
 
   async function submit() {
     const ex = excalidraw.current;
@@ -74,7 +75,7 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
     } catch (e) {
       const aiFailed = e instanceof ApiError && e.status === 502;
       setError({ message: aiFailed ? 'AI grading failed' : (e as Error).message, retry: aiFailed });
-      reloadOnConflict(e);
+      await reloadAfter(e);
     } finally {
       setPending(null);
       setWaiting(false);
@@ -89,7 +90,7 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
       onView(await api.appeal(id));
     } catch (e) {
       setError({ message: (e as Error).message, retry: false });
-      reloadOnConflict(e);
+      void reloadAfter(e);
     } finally {
       setPending(null);
     }
