@@ -1,0 +1,340 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import type {
+  FollowupState, PhaseKey, Problem, ProblemSummary, SessionState, SessionSummary, SessionView, Settings, SimResult,
+} from '../../shared/types.ts';
+import { toPublicProblem } from '../problems/bank.ts';
+import { followupDirName, type Judge } from '../judge/judges.ts';
+import { extractSceneText } from '../judge/sceneText.ts';
+import type { SimOptions } from '../sim/verilator.ts';
+import { applyGateResult } from './gate.ts';
+import { scorePhases } from './scoring.ts';
+import { createSessionDir, listStates, loadState, saveState } from './store.ts';
+import { computeTimes } from './timer.ts';
+
+export class PhaseError extends Error { name = 'PhaseError'; }
+export class ValidationError extends Error { name = 'ValidationError'; }
+export class BusyError extends Error { name = 'BusyError'; }
+export class NotFoundError extends Error { name = 'NotFoundError'; }
+
+export interface EngineDeps {
+  settings: Settings;
+  problems: Problem[];
+  judge: Judge;
+  simulate: (o: SimOptions) => Promise<SimResult>;
+  lint: (files: string[], top: string) => Promise<string[]>;
+  now: () => number;
+}
+
+export interface Engine {
+  start(problemId: string): Promise<SessionView>;
+  view(id: string): SessionView;
+  submitWhiteboard(id: string, i: { pngBase64: string; scene: unknown; ports: string; tradeoffs: string }): Promise<SessionView>;
+  appeal(id: string): Promise<SessionView>;
+  submitRtl(id: string, code: string): Promise<{ view: SessionView; sim: SimResult }>;
+  runReview(id: string): Promise<SessionView>;
+  submitFollowup(id: string, index: number, i: { code?: string; answer?: string; notes?: string }): Promise<{ view: SessionView; sim?: SimResult }>;
+  latestWhiteboard(id: string): { scene: unknown; ports: string; tradeoffs: string } | null;
+  listProblems(): ProblemSummary[];
+  listSessions(): SessionSummary[];
+  /** Absolute path of a file inside the session folder (rel may be "name" or "followup-NN/name"); NotFoundError if absent. */
+  sessionFile(id: string, rel: string): string;
+}
+
+const SESSION_ID = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}(-[0-9]+)?_[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const followupIndexOf = (phase: PhaseKey): number | undefined => (phase.startsWith('followup-') ? Number(phase.slice('followup-'.length)) : undefined);
+const blank = (s: string | undefined) => !s || s.trim() === '';
+
+function latestRound(dir: string): number | undefined {
+  const rounds = readdirSync(dir).flatMap((f) => {
+    const m = /^whiteboard-r(\d+)\.fields\.json$/.exec(f);
+    return m ? [Number(m[1])] : [];
+  });
+  return rounds.length ? Math.max(...rounds) : undefined;
+}
+
+export function createEngine(d: EngineDeps): Engine {
+  const { settings: s } = d;
+  const inFlight = new Set<string>();
+
+  const problemOf = (problemId: string): Problem => {
+    const p = d.problems.find((x) => x.meta.id === problemId);
+    if (!p) throw new NotFoundError(`Unknown problem "${problemId}"`);
+    return p;
+  };
+  const dirOf = (id: string): string => {
+    const dir = join(s.sessionsDir, id);
+    if (!SESSION_ID.test(id) || !existsSync(join(dir, 'state.json'))) throw new NotFoundError(`Unknown session "${id}"`);
+    return dir;
+  };
+  const load = (id: string) => {
+    const dir = dirOf(id);
+    const state = loadState(dir);
+    return { dir, state, problem: problemOf(state.problemId) };
+  };
+  const setPhase = (state: SessionState, phase: PhaseKey) => {
+    state.phase = phase;
+    state.events.push({ at: d.now(), type: 'phase_start', phase });
+  };
+  const nextAfterFollowup = (problem: Problem, index: number): PhaseKey => (index + 1 < problem.followups.length ? `followup-${index + 1}` : 'done');
+
+  /** One mutating action per session at a time; checked before the first await so a double click is refused. */
+  async function locked<T>(id: string, fn: () => Promise<T>): Promise<T> {
+    if (inFlight.has(id)) throw new BusyError('Another request for this session is still running');
+    inFlight.add(id);
+    try {
+      return await fn();
+    } finally {
+      inFlight.delete(id);
+    }
+  }
+
+  /** Brackets a judge call with ai_start/ai_end (the timer pauses) and saves state on both sides. */
+  async function withAi<T>(dir: string, state: SessionState, fn: () => Promise<T>): Promise<T> {
+    state.events.push({ at: d.now(), type: 'ai_start', phase: state.phase });
+    saveState(dir, state);
+    try {
+      return await fn();
+    } finally {
+      state.events.push({ at: d.now(), type: 'ai_end', phase: state.phase });
+      saveState(dir, state);
+    }
+  }
+
+  /** Runs one testbench attempt from `subdir` ('' or 'followup-NN'); files are named for the attempt. */
+  async function simulateAttempt(dir: string, subdir: string, attempt: number, code: string, tbDir: string): Promise<{ sim: SimResult; rtlRel: string }> {
+    const work = subdir ? join(dir, subdir) : dir;
+    mkdirSync(work, { recursive: true });
+    const rel = (f: string) => (subdir ? `${subdir}/${f}` : f);
+    const rtlFile = join(work, `rtl-attempt-${attempt}.sv`);
+    writeFileSync(rtlFile, code);
+    const sim = await d.simulate({ rtlFiles: [rtlFile], tbDir, workDir: work, buildTimeoutMs: s.simBuildTimeoutMs, runTimeoutMs: s.simRunTimeoutMs });
+    writeFileSync(join(work, `sim-attempt-${attempt}.log`), sim.log);
+    if (sim.vcdPath && existsSync(sim.vcdPath)) {
+      renameSync(sim.vcdPath, join(work, `sim-attempt-${attempt}.vcd`));
+      sim.vcdPath = rel(`sim-attempt-${attempt}.vcd`);
+    } else {
+      delete sim.vcdPath;
+    }
+    return { sim, rtlRel: rel(`rtl-attempt-${attempt}.sv`) };
+  }
+
+  function starterCode(dir: string, state: SessionState, index: number): string | undefined {
+    for (let j = index - 1; j >= 0; j--) {
+      const f = state.followups[j];
+      if (f.type === 'code' && f.lastPassingFile) return readFileSync(join(dir, f.lastPassingFile), 'utf8');
+    }
+    return state.rtl.lastPassingFile ? readFileSync(join(dir, state.rtl.lastPassingFile), 'utf8') : undefined;
+  }
+
+  function buildView(dir: string, raw: SessionState, problem: Problem): SessionView {
+    const done = raw.phase === 'done';
+    const current = followupIndexOf(raw.phase);
+    const reached = done ? Infinity : (current ?? -1);
+    // Hide what the user has not reached yet: AI observations and missed plus points until the end,
+    // and the ids of follow-ups not yet started (they name the question).
+    const state: SessionState = {
+      ...raw,
+      whiteboard: { ...raw.whiteboard, observations: done ? raw.whiteboard.observations : [], missingPlus: done ? raw.whiteboard.missingPlus : [] },
+      followups: raw.followups.map((f, i): FollowupState => (i <= reached ? f : { ...f, id: `#${i + 1}` })),
+    };
+    let currentFollowup: SessionView['currentFollowup'];
+    if (current !== undefined) {
+      const f = problem.followups[current];
+      currentFollowup = { index: current, id: f.id, type: f.type, title: f.title, prompt: f.prompt };
+      if (f.type === 'code') currentFollowup.starterCode = starterCode(dir, raw, current);
+    }
+    const now = d.now();
+    const t = computeTimes(raw.events, now);
+    const phaseStarts = raw.events.filter((e) => e.type === 'phase_start');
+    return {
+      state,
+      problem: toPublicProblem(problem),
+      currentFollowup,
+      times: {
+        byPhase: t.byPhase,
+        totalActiveMs: t.totalActiveMs,
+        overtime: t.totalActiveMs > problem.meta.suggestedMinutes * 60_000,
+        currentPhaseStartedAt: phaseStarts.at(-1)?.at ?? now,
+        aiWaitMsInCurrentPhase: t.byPhase[raw.phase]?.aiWaitMs ?? 0,
+      },
+      scores: scorePhases(raw, problem.rubric),
+    };
+  }
+
+  const view = (id: string): SessionView => {
+    const { dir, state, problem } = load(id);
+    return buildView(dir, state, problem);
+  };
+
+  return {
+    async start(problemId) {
+      const problem = problemOf(problemId);
+      const at = d.now();
+      const { id, dir } = createSessionDir(s.sessionsDir, problemId, new Date(at));
+      const state: SessionState = {
+        id,
+        problemId,
+        createdAt: new Date(at).toISOString(),
+        phase: 'whiteboard',
+        events: [{ at, type: 'phase_start', phase: 'whiteboard' }],
+        whiteboard: { round: 0, passed: false, completedWithHints: false, appealed: false, visibleHints: [], revealedPoints: [], missingPlus: [], observations: [] },
+        rtl: { attempts: 0, passed: false, lintWarnings: [] },
+        followups: problem.followups.map((f) => ({ id: f.id, type: f.type, attempts: 0, passed: false })),
+      };
+      saveState(dir, state);
+      return buildView(dir, state, problem);
+    },
+
+    view,
+
+    submitWhiteboard(id, i) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        if (state.phase !== 'whiteboard') throw new PhaseError('The whiteboard phase is over');
+        if (blank(i.ports)) throw new ValidationError('Ports is required');
+        if (blank(i.tradeoffs)) throw new ValidationError('Tradeoffs is required');
+        const png = Buffer.from(i.pngBase64.replace(/^data:image\/png;base64,/, ''), 'base64');
+        if (png.length === 0) throw new ValidationError('The whiteboard image is missing');
+        const round = state.whiteboard.round + 1;
+        const pngPath = join(dir, `whiteboard-r${round}.png`);
+        writeFileSync(pngPath, png);
+        writeFileSync(join(dir, `whiteboard-r${round}.excalidraw`), JSON.stringify(i.scene ?? null));
+        writeFileSync(join(dir, `whiteboard-r${round}.fields.json`), JSON.stringify({ ports: i.ports, tradeoffs: i.tradeoffs }));
+        const result = await withAi(dir, state, () =>
+          d.judge.whiteboard({ sessionDir: dir, round, problem, ports: i.ports, tradeoffs: i.tradeoffs, sceneText: extractSceneText(i.scene), pngPath }),
+        );
+        const { wb, advance } = applyGateResult(state.whiteboard, problem.rubric.whiteboard, result);
+        state.whiteboard = wb;
+        if (advance) setPhase(state, 'rtl');
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
+    appeal(id) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        const wb = state.whiteboard;
+        if (state.phase !== 'whiteboard' || wb.round < 1 || wb.passed || wb.completedWithHints || wb.visibleHints.length === 0) {
+          throw new PhaseError('An appeal is only possible right after a failed whiteboard round');
+        }
+        state.whiteboard = { ...wb, appealed: true, passed: true, visibleHints: [] };
+        setPhase(state, 'rtl');
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
+    submitRtl(id, code) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        if (state.phase !== 'rtl') throw new PhaseError('RTL is not open in this phase');
+        if (blank(code)) throw new ValidationError('The RTL is empty');
+        const attempt = state.rtl.attempts + 1;
+        const { sim, rtlRel } = await simulateAttempt(dir, '', attempt, code, join(problem.dir, 'tb'));
+        state.rtl.attempts = attempt;
+        if (sim.status === 'pass') {
+          state.rtl.passed = true;
+          state.rtl.lastPassingFile = rtlRel;
+          state.rtl.lintWarnings = await d.lint([join(dir, rtlRel)], problem.meta.topModule);
+          setPhase(state, 'review');
+        }
+        saveState(dir, state);
+        return { view: buildView(dir, state, problem), sim };
+      });
+    },
+
+    runReview(id) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        if (state.phase !== 'review' || !state.rtl.lastPassingFile) throw new PhaseError('The code review is not open in this phase');
+        const rtlCode = readFileSync(join(dir, state.rtl.lastPassingFile), 'utf8');
+        state.review = await withAi(dir, state, () => d.judge.codeReview({ sessionDir: dir, problem, rtlCode, lintWarnings: state.rtl.lintWarnings }));
+        setPhase(state, problem.followups.length > 0 ? 'followup-0' : 'done');
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
+    submitFollowup(id, index, i) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        if (state.phase !== `followup-${index}`) throw new PhaseError(`Follow-up ${index + 1} is not open in this phase`);
+        const f = problem.followups[index];
+        const fs = state.followups[index];
+        const sub = followupDirName(index);
+        if (i.notes !== undefined) fs.notes = i.notes;
+
+        if (f.type === 'code') {
+          if (blank(i.code)) throw new ValidationError('The RTL is empty');
+          const attempt = fs.attempts + 1;
+          const { sim, rtlRel } = await simulateAttempt(dir, sub, attempt, i.code!, join(problem.dir, 'followups', f.dir, 'tb'));
+          fs.attempts = attempt;
+          if (sim.status === 'pass') {
+            fs.passed = true;
+            fs.lastPassingFile = rtlRel;
+            setPhase(state, nextAfterFollowup(problem, index));
+          }
+          saveState(dir, state);
+          return { view: buildView(dir, state, problem), sim };
+        }
+
+        if (blank(i.answer)) throw new ValidationError('The answer is empty');
+        mkdirSync(join(dir, sub), { recursive: true });
+        writeFileSync(join(dir, sub, 'answer.md'), i.answer!);
+        const r = await withAi(dir, state, () => d.judge.discussion({ sessionDir: dir, problem, followupIndex: index, answer: i.answer! }));
+        Object.assign(fs, { attempts: 1, passed: true, score: r.score, feedback: r.feedback, referencePoints: f.points.map((p) => p.point) });
+        setPhase(state, nextAfterFollowup(problem, index));
+        saveState(dir, state);
+        return { view: buildView(dir, state, problem) };
+      });
+    },
+
+    latestWhiteboard(id) {
+      const dir = dirOf(id);
+      const round = latestRound(dir);
+      if (round === undefined) return null;
+      const fields = JSON.parse(readFileSync(join(dir, `whiteboard-r${round}.fields.json`), 'utf8')) as { ports: string; tradeoffs: string };
+      const scenePath = join(dir, `whiteboard-r${round}.excalidraw`);
+      const scene: unknown = existsSync(scenePath) ? JSON.parse(readFileSync(scenePath, 'utf8')) : null;
+      return { scene, ports: fields.ports, tradeoffs: fields.tradeoffs };
+    },
+
+    listProblems() {
+      const now = d.now();
+      const states = listStates(s.sessionsDir);
+      return d.problems.map((p) => {
+        const mine = states.filter((st) => st.problemId === p.meta.id);
+        const doneTimes = mine.filter((st) => st.phase === 'done').map((st) => computeTimes(st.events, now).totalActiveMs);
+        const summary: ProblemSummary = { meta: p.meta, attempts: mine.length };
+        if (mine.length) summary.lastPracticedAt = mine[0].createdAt;
+        if (doneTimes.length) summary.bestTotalMs = Math.min(...doneTimes);
+        return summary;
+      });
+    },
+
+    sessionFile(id, rel) {
+      const dir = dirOf(id);
+      const path = resolve(dir, rel);
+      if (!path.startsWith(dir + sep) || !existsSync(path)) throw new NotFoundError(`No file "${rel}" in session "${id}"`);
+      return path;
+    },
+
+    listSessions() {
+      const now = d.now();
+      return listStates(s.sessionsDir).map((st) => {
+        const p = d.problems.find((x) => x.meta.id === st.problemId);
+        const totalActiveMs = computeTimes(st.events, now).totalActiveMs;
+        const flags: string[] = [];
+        if (st.whiteboard.completedWithHints) flags.push('completed-with-hints');
+        if (st.whiteboard.appealed) flags.push('appealed');
+        if (p && totalActiveMs > p.meta.suggestedMinutes * 60_000) flags.push('overtime');
+        return {
+          id: st.id, problemId: st.problemId, title: p?.meta.title ?? st.problemId, createdAt: st.createdAt, phase: st.phase,
+          totalActiveMs, whiteboardRounds: st.whiteboard.round, rtlAttempts: st.rtl.attempts, flags,
+        };
+      });
+    },
+  };
+}

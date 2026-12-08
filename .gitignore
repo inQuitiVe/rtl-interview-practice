@@ -1,6 +1,6 @@
 node_modules/
-sessions/
-logs/
+/sessions/
+/logs/
 **/obj/
 *.vcd
 web/dist/
