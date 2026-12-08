@@ -1,0 +1,29 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { WhiteboardState } from '../../shared/types.ts';
+import { HintPanel } from '../../web/src/components/HintPanel.tsx';
+
+const wb0: WhiteboardState = { round: 0, passed: false, completedWithHints: false, appealed: false, visibleHints: [], revealedPoints: [], missingPlus: [], observations: [] };
+
+describe('HintPanel', () => {
+  it('hint panel shows round, hints, and the appeal button', async () => {
+    const onAppeal = vi.fn();
+    render(<HintPanel wb={{ ...wb0, round: 2, visibleHints: [{ pointId: 'A', text: 'Think about wrap-around.' }] }} onAppeal={onAppeal} />);
+    expect(screen.getByText('Round 2 of 3')).toBeTruthy();
+    expect(screen.getByText('Think about wrap-around.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Appeal' }));
+    expect(onAppeal).toHaveBeenCalled();
+  });
+
+  it('revealed points replace the appeal button', () => {
+    render(<HintPanel wb={{ ...wb0, round: 3, completedWithHints: true, revealedPoints: ['Full and empty are told apart'] }} onAppeal={() => {}} />);
+    expect(screen.getByText('Missing points')).toBeTruthy();
+    expect(screen.getByText('Full and empty are told apart')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
+  });
+
+  it('shows nothing before the first round', () => {
+    const { container } = render(<HintPanel wb={wb0} onAppeal={() => {}} />);
+    expect(container.textContent).toBe('');
+  });
+});
