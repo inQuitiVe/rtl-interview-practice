@@ -1,0 +1,6 @@
+id: async-fifo
+title: Asynchronous FIFO
+difficulty: hard
+tags: [fifo, cdc]
+suggestedMinutes: 40
+topModule: async_fifo

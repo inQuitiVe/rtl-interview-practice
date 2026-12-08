@@ -1,0 +1,48 @@
+whiteboard:
+  - id: safe-pointer-crossing
+    level: must
+    point: Any pointer that crosses between the clock domains is encoded so that, even if it is captured while changing, the receiving side sees either the old value or the new value, never a mix of several bits changing at once
+    hints:
+      - The read side captures the write pointer at an arbitrary instant. What could it see if three bits of that pointer flip on the same clock edge?
+      - Which encoding of the pointer guarantees that exactly one bit changes on every increment, including the step from the last count back to the first?
+  - id: synchronized-crossing
+    level: must
+    point: Every signal that crosses from one clock domain to the other passes through a synchronizer in the receiving domain before any logic uses it
+    hints:
+      - A flip-flop that samples a signal changing near its clock edge can go metastable. Where does that risk end up in your design?
+      - Who is allowed to look at the other domain's pointer directly, and what must sit between the pointer register and the logic that uses it?
+  - id: safe-status
+    level: must
+    point: Full is decided in the write domain and empty in the read domain, each from its own pointer and a delayed copy of the other one, so a flag may be late in clearing but is never wrong in the dangerous direction (no overwrite of unread data, no read of data not yet written)
+    hints:
+      - The writer only sees an old copy of the reader's position. Is that copy ahead of or behind the real position, and what does that mean for full?
+      - Suppose the delayed copy is several cycles old. Which of the two mistakes, a flag too high or a flag too low, would corrupt data, and which only costs time?
+  - id: full-empty-disambiguation
+    level: must
+    point: Full and empty can be told apart when the read and write positions point at the same entry, and all DEPTH entries are usable
+    hints:
+      - Right after reset, and again after DEPTH writes with no reads, where do the two positions point?
+      - What extra information would let you tell "nothing stored" from "every entry stored" without giving up an entry?
+  - id: synchronizer-cost
+    level: plus
+    point: Discusses what the synchronizer delay costs, such as flags that react a few cycles late, the usable depth and the throughput under sustained traffic, and what that means for sizing the FIFO
+    hints:
+      - How many cycles after a read does the writer learn that space is free?
+      - If the writer is faster than the reader and both run continuously, what limits the sustained rate, and how much depth hides the delay?
+  - id: power-of-two-and-reset
+    level: plus
+    point: Explains why DEPTH must be a power of two for this pointer scheme, and how the two resets are handled so that both pointers and their synchronizers start from the same state
+    hints:
+      - What happens to the one-bit-per-step property at the wrap if the count does not end at a power of two?
+      - If only one side were reset while the FIFO holds data, which values would the two sides disagree on?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: domain-separation
+    point: Each register is clocked and reset by exactly one domain's clock and reset; the only paths between domains are the synchronized pointers and the memory array
+  - id: sync-naming-and-depth
+    point: The synchronizer flip-flops are easy to recognise, such as separate named stages in one block with nothing else between them, and have at least two stages
+  - id: parameterized
+    point: Pointer widths and the memory size are derived from WIDTH and DEPTH; nothing is hard-coded to 8, 16 or 4 address bits
+  - id: guarded-updates
+    point: Writes and reads are qualified by full and empty, so ignored requests change no pointer and no memory entry

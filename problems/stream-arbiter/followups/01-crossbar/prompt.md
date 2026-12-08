@@ -1,0 +1,1 @@
+There are now two senders and two receivers, all valid/ready streams. Each word carries the index of the receiver it is for. How would you build a two-by-two crossbar out of your arbiter? Say where each sender's ready now comes from, what can stop a sender from making progress, and what you would do with a word whose receiver index does not exist.

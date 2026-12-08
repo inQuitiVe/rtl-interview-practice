@@ -1,0 +1,9 @@
+points:
+  - id: arbiter-per-output
+    point: Uses one arbiter per receiver and routes each sender by destination, so a sender's valid goes only to the arbiter of its word's receiver, and the sender's ready is that arbiter's ready for this sender, selected by the same destination
+  - id: hold-per-output
+    point: Keeps the no-switch-while-waiting rule in each output's arbiter, and notes that a waiting word must keep its destination field stable too, so the request cannot move to another arbiter while it waits
+  - id: head-of-line
+    point: Identifies head-of-line blocking, where a sender whose front word waits for a busy receiver also blocks its later words for the free receiver, and names what fixing it costs, such as per-destination queues at each sender (virtual output queues) and the extra storage and matching logic they need
+  - id: bad-destination
+    point: Handles a destination that does not exist with a defined path, such as an error sink that accepts and drops the word while raising an error flag or response, so the sender is never stuck waiting for a ready that will not come

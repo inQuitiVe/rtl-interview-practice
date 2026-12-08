@@ -1,0 +1,9 @@
+points:
+  - id: backlog
+    point: Computes the backlog as the words written during a burst minus the words read in the same time. A burst of 64 words at 200 MHz lasts 320 ns, in which the reader at 100 MHz takes 32 words, so 32 words are left over at the end of the burst
+  - id: sync-margin
+    point: Adds margin for the synchronizer delay, because the reader sees new data a few cycles late and the writer sees freed space a few cycles late, so the FIFO must hold more than the bare backlog
+  - id: round-up
+    point: Chooses a depth that covers the backlog plus the margin and is a power of two for the Gray-coded pointers, for example 64, or justifies another answer such as 32 plus margin rounded up
+  - id: assumptions
+    point: Names the assumptions that change the number, such as reader stalls or a slower reader, an idle gap that is not long enough to drain the FIFO before the next burst, and clock frequency tolerance

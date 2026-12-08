@@ -1,0 +1,42 @@
+whiteboard:
+  - id: bounded-state
+    level: must
+    point: Only a bounded amount of state is kept, enough to continue the computation but never the whole number, because the stream has no length limit
+    hints:
+      - The stream may run for thousands of bits. Could your design still work if it had to remember all of them?
+      - After seeing some bits, what is the least you need to know about them to compute the answer for the next bit?
+  - id: update-rule
+    level: must
+    point: The update gives the correct new remainder for every possible current remainder and both values of the input bit, all ten cases
+    hints:
+      - Appending one bit to a binary number changes its value in a fixed way. What is the new value in terms of the old one and the new bit?
+      - Take the remainder 4 and the bit 0, then the remainder 4 and the bit 1. Do you get the right new remainder for each of the ten (remainder, bit) pairs?
+  - id: output-timing
+    level: must
+    point: Output timing and reset match the spec, with rem equal to 0 after reset and exactly one update for each sampled bit
+    hints:
+      - Which value should rem show before the first bit arrives, and after a reset in the middle of a stream?
+      - Sketch din and rem for the bits 1 0 1 1 around the clock edges. After which edge does each new value appear?
+  - id: encoding
+    level: plus
+    point: States how many flip-flops are needed and how the remainder is encoded
+    hints:
+      - How many different remainders are there, and how many bits does that take?
+      - Does the encoding you picked make the update logic simple, and what do you do with the unused codes?
+  - id: generalise
+    level: plus
+    point: Explains how the approach changes for another divisor, or for bits that arrive least significant bit first
+    hints:
+      - What would you change in your design to compute the remainder modulo 7?
+      - If the bits came in the opposite order, would one bit still change the value in a fixed way, and what would that change depend on?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: complete-next-state
+    point: The next-remainder logic covers every remainder value and both input values, and unused codes of the 3-bit register cannot leave the machine stuck
+  - id: no-latch
+    point: Combinational blocks assign every output on every path, so no latches are inferred
+  - id: reset-all-state
+    point: Reset clears every state element, so nothing from the previous number survives
+  - id: checkable-update
+    point: The update is written so it is easy to check against the arithmetic it implements, for example 2r + b followed by one conditional subtraction of 5, or a table of the ten cases

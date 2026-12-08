@@ -1,0 +1,48 @@
+whiteboard:
+  - id: hold-while-waiting
+    level: must
+    point: A word offered on the output stays there, with out_valid and out_data unchanged, until the receiver accepts it, even if the other input becomes valid or would win the next tie
+    hints:
+      - After a cycle where the receiver held out_ready at 0, what does it expect to see on the output?
+      - Input 0's word is on the output, out_ready is 0, and input 1 has just become valid. Which word does your design show in the next cycle, and why?
+  - id: ready-routing
+    level: must
+    point: Only the chosen input sees ready, and only in a cycle where the output is accepted, so each word leaves its sender exactly when it leaves on the output, with none lost or duplicated
+    hints:
+      - In a cycle where both inputs are valid and out_ready is 1, which senders believe their word was taken?
+      - Follow the word of the input that was not chosen. Where is it after the next rising edge?
+  - id: fair-alternation
+    level: must
+    point: When both inputs keep sending, service alternates between them, so neither input can starve, and the decision follows the transfers that actually completed
+    hints:
+      - Both inputs are valid every cycle and out_ready is always 1. What sequence of words should come out?
+      - What does your design have to remember to settle a tie, and in which cycles does that memory change?
+  - id: no-added-latency
+    level: must
+    point: A valid input reaches the output in the same cycle, with no bubble and no extra cycle of latency, so a single sender can move one word every cycle
+    hints:
+      - A single sender offers a new word every cycle and out_ready stays 1. How many words leave in ten cycles?
+      - In the first cycle a word is offered after an idle cycle, is out_valid already 1 in your design?
+  - id: ready-path-timing
+    level: plus
+    point: Points out the combinational path from out_ready to the inputs' ready (and from the valids to the output), why it limits timing when such blocks are chained, and how to cut it, for example with a register slice or skid buffer on the output, and what that costs in latency and flip-flops
+    hints:
+      - Trace out_ready to in0_ready in your design. Is there a flip-flop on the way?
+      - If out_ready comes from deep logic in the next block, what happens to your timing, and what could you insert between the blocks?
+  - id: scale-to-n
+    level: plus
+    point: Explains how the design extends to N inputs, keeping the hold rule and a fair rotation among the valid inputs, and how the choice logic and the output multiplexer grow with N
+    hints:
+      - What would change if eight senders shared the output?
+      - How deep is the logic that picks the winner and steers its data when N is large?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: no-latch
+    point: Combinational blocks assign every output on every path, so no latches are inferred
+  - id: one-choice
+    point: out_data, out_valid and both readies are all derived from a single choice signal, so the data multiplexer and the handshakes can never disagree
+  - id: update-on-transfer
+    point: The fairness state changes only when a transfer completes (out_valid and out_ready both 1 at the rising edge), not when an input is merely chosen
+  - id: reset-scope
+    point: The hold and fairness state are reset, so after reset nothing is held and input 0 wins the first tie; data needs no reset because it is not stored
