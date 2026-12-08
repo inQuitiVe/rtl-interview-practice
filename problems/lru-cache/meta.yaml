@@ -1,0 +1,6 @@
+id: lru-cache
+title: LRU Cache
+difficulty: hard
+tags: [cache, replacement]
+suggestedMinutes: 40
+topModule: lru_cache

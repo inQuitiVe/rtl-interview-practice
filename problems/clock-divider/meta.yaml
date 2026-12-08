@@ -1,0 +1,6 @@
+id: clock-divider
+title: Clock Divider with 50% Duty Cycle
+difficulty: medium
+tags: [clocking]
+suggestedMinutes: 30
+topModule: clk_div

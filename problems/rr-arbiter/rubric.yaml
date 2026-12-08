@@ -1,0 +1,42 @@
+whiteboard:
+  - id: one-hot-grant
+    level: must
+    point: In every cycle at most one requester is granted, only a requester that is asking, and someone is always granted when anyone asks
+    hints:
+      - If req = 4'b1011, how many grant bits may be high, and which ones are allowed?
+      - What does grant look like in a cycle where nobody requests?
+  - id: rotating-priority
+    level: must
+    point: Priority moves past the requester that was just granted, so a requester that keeps asking is granted within N cycles and nobody starves
+    hints:
+      - If all four requesters ask every cycle, what sequence of grants do you expect?
+      - Requester 2 was just granted. Who should have the highest priority in the next cycle?
+  - id: wrap-search
+    level: must
+    point: The search for the winner starts at the current highest-priority position and wraps past N-1 back to 0, and works for any N, not only powers of two
+    hints:
+      - The highest priority is at 3 and only requester 1 asks. How does your logic find requester 1?
+      - How would you find the first set bit at or after position p when the search has to wrap around?
+  - id: timing-scaling
+    level: plus
+    point: Discusses how the depth of the grant logic grows with N and ways to shorten it, such as splitting the wrapping search into simpler fixed-priority searches or using a tree
+    hints:
+      - How many logic levels sit between req and grant for N = 4, and for N = 64?
+      - Could the wrapping search be built from two searches that do not wrap?
+  - id: registered-grant
+    level: plus
+    point: Discusses a combinational grant versus a registered grant, trading one cycle of latency for a shorter path into the consumer
+    hints:
+      - Where does grant go next, and how much logic is already on that path?
+      - What would change for the requesters if grant arrived one cycle later?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: no-latch
+    point: The combinational grant logic assigns grant on every path, so no latch is inferred
+  - id: parameterized
+    point: Widths and loop bounds come from N; nothing assumes N = 4 or a power of two
+  - id: reset-scope
+    point: The priority state is reset so that requester 0 starts with the highest priority
+  - id: readable-search
+    point: The wrapping priority search is written clearly enough that its one-hot result is easy to see

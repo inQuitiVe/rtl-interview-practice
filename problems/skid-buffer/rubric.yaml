@@ -1,0 +1,40 @@
+whiteboard:
+  - id: no-comb-ready
+    level: must
+    point: in_ready is driven from a register, so there is no combinational path from out_ready to in_ready, and the design explains that breaking this ready path is the reason for the stage
+    hints:
+      - Trace out_ready to in_ready in your design. Is there any gate between them that is not a flip-flop?
+      - If ten of these stages sit in a row, how long is the longest ready path?
+  - id: full-throughput
+    level: must
+    point: The design sustains one word per cycle, which needs a second storage slot to catch the word that arrives in the cycle the output stalls, because a registered in_ready can only react one cycle late
+    hints:
+      - out_ready drops to 0 and in_ready is still 1 for this cycle. Where does the word that arrives now go?
+      - With a single data register and a registered ready, how many words pass in ten cycles?
+  - id: no-loss-order
+    level: must
+    point: Every accepted word comes out once and in order, and while the output is stalled out_valid and out_data hold, including when both storage slots are full
+    hints:
+      - Both slots are full and out_ready returns to 1. Which word leaves first, and when may in_ready rise?
+      - Can out_data change while out_valid is 1 and out_ready is 0?
+  - id: cost-latency
+    level: plus
+    point: Compares the skid buffer with a plain pipeline register (combinational ready, or half throughput) and with a two-entry FIFO in area, latency and timing
+    hints:
+      - How many data registers and multiplexers does each option need?
+      - What does each option do to the longest combinational path?
+  - id: handshake-rules
+    level: plus
+    point: States the valid/ready rules (valid must not wait for ready, data stays stable while valid is 1 and ready is 0) and why breaking them causes deadlock or combinational loops
+    hints:
+      - What happens if both sides wait for the other to go first?
+      - Why must valid never be computed from ready on the same side?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: no-comb-outputs
+    point: in_ready, out_valid and out_data are functions of registers only, with no input in their logic cone
+  - id: clear-occupancy
+    point: The occupancy of the buffer (empty, one word, two words) is easy to read from the state, with every transition handled
+  - id: reset-scope
+    point: Control flip-flops are reset; data registers may be left unreset, and the choice is deliberate

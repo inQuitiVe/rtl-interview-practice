@@ -1,0 +1,9 @@
+points:
+  - id: tree-state
+    point: Keeps WAYS-1 bits arranged as a binary tree over the ways, each bit pointing to the half of its subtree that was used less recently
+  - id: update
+    point: On an access, sets the bits on the path from the root to the accessed way so they point away from it, changing only log2(WAYS) bits
+  - id: victim
+    point: Finds the victim by following the bits from the root down to a leaf, which needs no comparison across all entries
+  - id: differs-from-lru
+    point: Gives a concrete sequence (for example with four ways) where the tree picks a victim that exact LRU would not, and explains that the hit rate stays close to LRU for typical workloads while the cost drops from about WAYS*log2(WAYS) bits to WAYS-1

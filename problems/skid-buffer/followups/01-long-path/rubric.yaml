@@ -1,0 +1,9 @@
+points:
+  - id: per-stage-skid
+    point: Makes every stage a skid buffer (or another stage with a registered ready), so the ready path is broken at each stage and full throughput is kept, at the cost of two data registers per stage
+  - id: credits
+    point: Describes credit-based flow control as an alternative, where the sender holds a credit count equal to the free space at the receiver, data stages become plain registers, and credits travel back through their own register stages
+  - id: round-trip-buffer
+    point: Sizes the buffering from the round trip, with the receiver buffer at least as deep as the forward plus return latency in cycles (about twelve here) to keep full throughput, and notes that less buffering caps the throughput
+  - id: tradeoffs
+    point: Compares the schemes in flip-flop count, where the buffering sits (spread along the path or in one FIFO at the receiver), latency, and verification effort

@@ -1,0 +1,1 @@
+The board now has 16 buttons, and the switches bounce for up to 20 ms while the system clock runs at 200 MHz. How would you debounce all of them without spending a large counter per button? What stays per button, and what can be shared?

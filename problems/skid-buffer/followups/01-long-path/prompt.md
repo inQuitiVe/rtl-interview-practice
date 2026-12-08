@@ -1,0 +1,1 @@
+A valid/ready stream has to cross a large chip: the wire delay alone needs six register stages between the sender and the receiver. How would you build those six stages so the design still closes timing at full throughput? Compare at least two schemes, and say how much buffering each one needs and where.

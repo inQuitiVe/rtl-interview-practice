@@ -1,0 +1,42 @@
+whiteboard:
+  - id: period
+    level: must
+    point: The output period is exactly N input cycles for every N of at least 2, odd and even
+    hints:
+      - Write down clk_out for each clk cycle when N = 3. After how many cycles does the pattern repeat?
+      - What does your counter do on the cycle it reaches its last value?
+  - id: odd-duty
+    level: must
+    point: For odd N the high time is exactly half the period, which needs an output transition between two rising edges of clk
+    hints:
+      - With N = 3 and only rising-edge flip-flops, which high times can you produce?
+      - Which other event of clk happens half a cycle after a rising edge?
+  - id: glitch-free
+    level: must
+    point: clk_out is free of glitches, because it comes straight from a flip-flop or its signals are combined so that no runt pulse can occur
+    hints:
+      - If clk_out comes from combinational logic, can two of its inputs change at almost the same moment?
+      - At the moment one contributing signal falls, is the other one guaranteed to be steady?
+  - id: clock-vs-enable
+    level: plus
+    point: Discusses why logic that only needs to run slower is usually better served by a clock enable than by a divided clock, and how a divided clock has to be described to timing analysis as a generated clock
+    hints:
+      - What does a new clock created from flip-flop outputs cost in clock tree and skew?
+      - How does the timing tool learn the frequency and phase of clk_out?
+  - id: duty-dependence
+    level: plus
+    point: Notes that the odd-N output inherits any duty-cycle error of the input clock because it relies on the falling edge
+    hints:
+      - If clk is high for 40% of its period, what happens to the half-cycle in clk_out?
+      - Which part of your output timing comes from the falling edge of clk?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: parameterized
+    point: Counter width and compare values are derived from N, and odd and even N are handled without hard-coded cases
+  - id: clean-combine
+    point: Any logic between the flip-flops and clk_out is minimal and cannot glitch
+  - id: reset-scope
+    point: Every flip-flop, including any clocked on the falling edge, is reset so clk_out is 0 during reset
+  - id: no-latch
+    point: Combinational logic assigns every output on every path, so no latches are inferred

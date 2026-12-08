@@ -1,0 +1,48 @@
+whiteboard:
+  - id: sync-control
+    level: must
+    point: Every control signal that crosses between the two domains is synchronized in the receiving domain, with two or more flip-flops, before any logic uses it
+    hints:
+      - List every signal driven in one domain and sampled in the other. Which of them can change at any moment relative to the receiving clock?
+      - What protects a flip-flop in the destination domain from sampling a signal right as it changes?
+  - id: data-stable
+    level: must
+    point: The data word is held stable from before the destination learns it is there until the destination has captured it, so the multi-bit bus is never sampled while it changes, and it is not synchronized bit by bit
+    hints:
+      - If src_data changes in the cycle after acceptance, what does the destination capture?
+      - Why is it unsafe to pass each data bit through its own synchronizer?
+  - id: handshake-closure
+    level: must
+    point: The source does not accept a new word until the destination has confirmed the previous one, so no word is lost or delivered twice, whichever clock is faster
+    hints:
+      - src_valid stays high and the destination clock is three times slower. What stops the source from replacing the word in flight?
+      - How does the source find out that the destination is done with the current word?
+  - id: latency-throughput
+    level: plus
+    point: Estimates the round-trip latency of one word in cycles of both clocks, the resulting throughput, and when an asynchronous FIFO would be the better choice
+    hints:
+      - Count the synchronizer stages a word's request and its acknowledgement pass through.
+      - What throughput do you get if the source always has data ready?
+  - id: metastability
+    level: plus
+    point: Discusses metastability and MTBF, why two flip-flops are usually enough, when a third is needed, and that synchronizer flip-flops are kept close together and excluded from normal timing paths
+    hints:
+      - What does an extra flip-flop buy in the time a metastable value has to resolve?
+      - How should the path from the source flip-flop into the first synchronizer flip-flop be treated by timing analysis?
+  - id: two-vs-four-phase
+    level: plus
+    point: Compares a toggle (two-phase) handshake with a level (four-phase) handshake in latency and logic
+    hints:
+      - How many crossings does one word need with each scheme?
+      - Which scheme returns to a known idle state after each word?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: domain-separation
+    point: Every always block is clocked by one clock only, and each signal is driven from exactly one domain
+  - id: synchronizer-clean
+    point: Synchronizer flip-flops drive nothing but the next stage until the last one, and no combinational logic sits in front of the first stage
+  - id: data-capture
+    point: The destination captures the held data register, not the live src_data input
+  - id: reset-scope
+    point: Each domain's flip-flops are reset by that domain's reset into a consistent idle state

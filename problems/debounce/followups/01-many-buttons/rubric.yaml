@@ -1,0 +1,7 @@
+points:
+  - id: sizing
+    point: Works out the scale of the wait, about 4 million cycles at 200 MHz for 20 ms (a counter of about 22 bits), and why sixteen copies of that are wasteful
+  - id: shared-tick
+    point: Shares one prescaler that produces a slow sampling tick (for example every 1 ms or so), so each button only needs a small counter or a short shift register clocked by that tick
+  - id: per-button
+    point: Keeps a synchronizer and a small amount of state per button, because the inputs are independent and asynchronous, and notes the added worst-case latency of sampling on a slow tick

@@ -1,0 +1,1 @@
+The divide ratio now comes from a register that software can rewrite at any moment, for example from 3 to 8 and back. How do you switch ratios without a glitch or a runt pulse on `clk_out`? And how would you describe this clock to static timing analysis?

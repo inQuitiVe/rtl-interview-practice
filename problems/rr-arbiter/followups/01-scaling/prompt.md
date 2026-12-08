@@ -1,0 +1,1 @@
+The arbiter now serves 64 requesters and has to close timing at a high clock rate. Where is the critical path in your design, and how would you restructure the grant logic? Separately, one requester now needs twice the bandwidth of the others. What would you change?

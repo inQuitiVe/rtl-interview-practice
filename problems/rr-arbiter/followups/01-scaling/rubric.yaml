@@ -1,0 +1,7 @@
+points:
+  - id: critical-path
+    point: Identifies the critical path as the wrapping priority search, whose depth grows with N (a chain from the priority position through every requester), plus the update of the priority state
+  - id: restructure
+    point: Proposes a concrete faster structure, such as masking the requests at and above the priority position and running two fixed-priority searches (masked first, unmasked as fallback), a parallel-prefix or tree search, a hierarchy of smaller arbiters, or registering the grant
+  - id: weighting
+    point: Handles unequal bandwidth with a weighted scheme, for example per-requester credits or counters that allow several consecutive grants, or giving the heavy requester two slots in the rotation, and notes the effect on fairness and worst-case wait

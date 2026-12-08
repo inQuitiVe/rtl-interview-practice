@@ -1,0 +1,9 @@
+points:
+  - id: async-fifo
+    point: Proposes an asynchronous FIFO, a dual-clock memory with a write pointer in the source domain and a read pointer in the destination domain, each pointer crossing to the other domain through a synchronizer
+  - id: gray-pointers
+    point: Explains that the pointers cross in Gray code, so only one bit changes per increment and a synchronizer that samples mid-change sees either the old or the new value, never a mix of the two
+  - id: safe-flags
+    point: Notes that full and empty computed from a synchronized pointer are late but err on the safe side (they clear late and never allow overflow or underflow), and sizes the depth from the rate mismatch and the synchronizer latency
+  - id: counter-gray
+    point: For the counter, Gray-codes it in the source domain, registers it, synchronizes the Gray value, and converts back to binary in the destination, accepting that the value read is a few cycles old

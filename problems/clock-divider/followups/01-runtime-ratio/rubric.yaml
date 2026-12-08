@@ -1,0 +1,7 @@
+points:
+  - id: switch-at-boundary
+    point: Loads the new ratio only at a safe point, such as the end of a period while clk_out is low, and keeps the counter and compare values consistent across the change
+  - id: runt-pulse
+    point: Explains how an unsynchronized change produces a runt or stretched pulse (for example, the compare value dropping below the current count) and why downstream logic clocked by clk_out cannot tolerate it
+  - id: timing-constraints
+    point: Describes clk_out to timing analysis as a generated clock of clk, constrained for the fastest ratio it can run at, and notes that a clock enable on clk avoids the problem altogether

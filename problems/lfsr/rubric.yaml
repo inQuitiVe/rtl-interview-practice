@@ -1,0 +1,40 @@
+whiteboard:
+  - id: feedback-taps
+    level: must
+    point: The feedback is the XOR of the bits for the given polynomial, the shift direction and the bit the feedback enters are consistent with it, and the sequence has period 255 (every nonzero state once)
+    hints:
+      - Write out the first four states by hand from 8'h01. Do they match the statement?
+      - Which register bits correspond to the terms x^8, x^6, x^5 and x^4 when the register shifts left?
+  - id: lockup-state
+    level: must
+    point: The all-zero state is identified as a lockup state that the XOR feedback never leaves, and the design can never enter it, including from a zero seed
+    hints:
+      - What is the next state of 8'h00?
+      - Which inputs could put the register into a state outside the 255-state cycle?
+  - id: control-priority
+    level: must
+    point: The control behavior is pinned down exactly, with load taking priority over en, state holding when neither is set, and the reset value 8'h01
+    hints:
+      - load and en are both 1 on the same edge. What should state become?
+      - What does state do on an edge where en and load are both 0?
+  - id: fibonacci-galois
+    level: plus
+    point: Compares the Fibonacci form (many-input XOR into one bit) with the Galois form (XORs spread between flip-flops) in logic depth and in the sequence produced
+    hints:
+      - How many XOR levels sit in front of the input bit in each form?
+      - Do the two forms produce the same sequence of states for the same polynomial?
+  - id: applications
+    level: plus
+    point: Names real uses (pseudo-random test patterns and PRBS checking, scrambling, CRC) and the limits of an LFSR as a random source (linear and predictable after 2n outputs)
+    hints:
+      - Where in a chip or a link would a cheap pseudo-random sequence be useful?
+      - Could an attacker predict the next outputs after watching a few?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: async-reset
+    point: The reset is in the sensitivity list of the clocked block, active low, and sets the documented value
+  - id: priority-structure
+    point: The if/else structure makes the load-over-en priority obvious to a reader
+  - id: no-magic
+    point: The tap positions are written so they can be checked against the polynomial (named bits or a parameter), not as an unexplained constant

@@ -1,0 +1,1 @@
+The source now produces a new word on every `src_clk` cycle, and `src_clk` runs at about the same rate as `dst_clk`. Your handshake cannot keep up. How would you carry this stream across without losing words? Separately, suppose the value is a free-running counter (say, a timestamp) that the destination only needs to read now and then. What cheaper way is there to cross it?

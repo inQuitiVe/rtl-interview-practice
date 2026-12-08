@@ -1,0 +1,36 @@
+whiteboard:
+  - id: synchronize
+    level: must
+    point: The asynchronous button input is brought into the clock domain safely before any logic uses it
+    hints:
+      - btn_in can change at any moment relative to clk. What can happen to the first flip-flop that samples it?
+      - Where in your design is btn_in first used, and what sits between the pin and that logic?
+  - id: stability-window
+    level: must
+    point: The output changes only after the input has held its new value for the required number of cycles, and any shorter excursion restarts the wait and leaves the output unchanged
+    hints:
+      - The input goes 1, 0, 1 within three cycles and then stays 1. When does your output change?
+      - What happens to your measurement of how long the input has been stable when the input flips back before the wait is over?
+  - id: counter-sizing
+    level: plus
+    point: Sizes the wait for a real switch (milliseconds at the system clock rate) and discusses sampling at a slower tick or using a prescaler to keep the counter small
+    hints:
+      - How many cycles is 10 ms at 100 MHz, and how wide must the counter be?
+      - Does the input really need to be looked at every cycle to tell a bounce from a press?
+  - id: edge-event
+    level: plus
+    point: Discusses producing a one-cycle press event from the debounced level for logic that reacts to presses rather than levels
+    hints:
+      - A counter should increment once per press. What does it need from the debouncer?
+      - How would you turn the debounced level into a pulse that lasts one cycle?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: synchronizer-clean
+    point: The synchronizer flip-flops feed nothing but each other until the last stage, so no logic samples a possibly metastable value
+  - id: parameterized
+    point: The counter width is derived from STABLE_CYCLES rather than hard-coded
+  - id: reset-scope
+    point: The synchronizer, counter, and output are reset to a consistent idle state
+  - id: no-latch
+    point: Combinational logic assigns every output on every path, so no latches are inferred

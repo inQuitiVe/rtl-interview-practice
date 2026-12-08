@@ -1,0 +1,40 @@
+whiteboard:
+  - id: lookup
+    level: must
+    point: The key is compared against every entry in parallel in one cycle, each entry has a valid bit so empty entries never match, and hit, hit way and read data come from that comparison
+    hints:
+      - Right after reset, every stored key is some leftover value. What stops a read from hitting on it?
+      - How many comparators does one lookup need, and do they work one after another or all at once?
+  - id: recency-tracking
+    level: must
+    point: The design keeps an exact recency order that changes on every read hit, write hit and insert, and explains how the state updates when an entry from the middle of the order is used
+    hints:
+      - The order is A B C D, least recent first, and B is read. What is the new order, and which pieces of your state change?
+      - Does a read hit change your recency state? Should it?
+  - id: replacement
+    level: must
+    point: A write miss fills an empty entry while one exists and otherwise replaces exactly the least recently used entry, and a read miss changes nothing
+    hints:
+      - The cache is full and a write misses. How do you find the victim from your recency state?
+      - The cache has two empty slots and a write misses. Which slot does it go to, and how do the other entries' ages change?
+  - id: cost-scaling
+    level: plus
+    point: Discusses how true LRU cost grows with WAYS (at least log2(WAYS!) bits, age counters at WAYS*log2(WAYS), a pairwise matrix at WAYS*(WAYS-1)/2) and names pseudo-LRU as the cheaper approximation
+    hints:
+      - How many different recency orders can WAYS entries be in?
+      - At 16 ways, how many bits does each recency scheme need?
+  - id: timing-hazards
+    level: plus
+    point: Identifies the critical path (compare, select the way, update every recency entry) and what pipelining it would need, such as forwarding so back-to-back requests to the same key still see the latest state
+    hints:
+      - Trace one request from req_key to the recency registers. What does it pass through?
+      - If the lookup took two cycles, what would a read right after a write to the same key see?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: no-latch
+    point: Combinational lookup logic assigns every variable on every path, so no latches are inferred
+  - id: parameterized
+    point: Loops and widths follow WAYS, KEY_W and VAL_W, with no sizes hard-coded for four ways
+  - id: single-writer
+    point: Each register is written from one always block, and the recency update is written once rather than copied per case

@@ -1,0 +1,6 @@
+id: skid-buffer
+title: Skid Buffer
+difficulty: medium
+tags: [valid-ready, pipeline, timing]
+suggestedMinutes: 30
+topModule: skid_buffer

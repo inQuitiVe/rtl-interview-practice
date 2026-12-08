@@ -1,0 +1,6 @@
+id: lfsr
+title: 8-bit LFSR
+difficulty: easy
+tags: [lfsr, datapath]
+suggestedMinutes: 20
+topModule: lfsr8

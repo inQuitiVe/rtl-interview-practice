@@ -1,0 +1,42 @@
+whiteboard:
+  - id: overlap
+    level: must
+    point: Overlapping matches are detected, so bits at the end of one match can begin the next one (1011011 gives two detections)
+    hints:
+      - Feed 1 0 1 1 0 1 1. How many times should detected go high?
+      - Right after a match, which of the bits already seen could still be the start of the next match?
+  - id: partial-match-fallback
+    level: must
+    point: Every state has a defined next state for both input values, and a broken partial match falls back to the longest part that can still lead to a match instead of always restarting from nothing
+    hints:
+      - You have seen 1 0 1 and the next bit is 0. How much of a match do you still have?
+      - Draw each state with both of its outgoing transitions. Does every state have a 0 arc and a 1 arc?
+  - id: output-timing
+    level: must
+    point: The output timing matches the spec exactly, one cycle in the cycle right after the edge that sampled the last bit, with no early or extra pulses
+    hints:
+      - Does your output depend only on the stored state, or also on the current din, and when does it change?
+      - Sketch din and detected for 1 0 1 1 around the clock edges. In which cycle is detected high?
+  - id: mealy-moore
+    level: plus
+    point: Compares Mealy and Moore formulations in number of states, output latency, and exposure of the output to input glitches
+    hints:
+      - How many states does each style need for this pattern?
+      - What happens to a Mealy output if din glitches in the middle of a cycle?
+  - id: encoding
+    level: plus
+    point: Discusses the state encoding (binary, one-hot, or a register of recent bits) and its cost in flip-flops and next-state logic
+    hints:
+      - How many flip-flops does each encoding need here?
+      - Which encoding makes the next-state logic smallest, and which makes it easiest to change the pattern?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: complete-next-state
+    point: The next-state logic covers every state and input, with a default that cannot leave the machine stuck
+  - id: no-latch
+    point: Combinational blocks assign every output on every path, so no latches are inferred
+  - id: registered-output
+    point: detected comes straight from a flip-flop or from state only, so it cannot glitch with din
+  - id: named-states
+    point: States are named (an enum or localparams) rather than written as bare numbers

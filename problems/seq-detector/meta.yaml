@@ -1,0 +1,6 @@
+id: seq-detector
+title: Sequence Detector
+difficulty: easy
+tags: [fsm]
+suggestedMinutes: 25
+topModule: seq_detector

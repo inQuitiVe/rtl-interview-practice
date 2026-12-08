@@ -1,0 +1,1 @@
+The cache grows to 16 ways, and exact LRU no longer fits the area and timing budget. Describe tree pseudo-LRU: what state it keeps, how that state changes on an access, and how it picks the entry to replace. Give a short access sequence where it replaces a different entry than exact LRU would, and say why designers accept that.

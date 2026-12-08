@@ -1,0 +1,6 @@
+id: rr-arbiter
+title: Round-Robin Arbiter
+difficulty: easy
+tags: [arbiter, fairness]
+suggestedMinutes: 30
+topModule: rr_arbiter
