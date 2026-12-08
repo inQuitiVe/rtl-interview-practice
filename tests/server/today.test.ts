@@ -35,6 +35,18 @@ describe('pickToday', () => {
     expect(ids).toContain(next);
   });
 
+  it('new pick: starting a different never-tried problem leaves it alone; starting it moves it on', () => {
+    const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+    const pickWith = (started: string[]) =>
+      pickToday(ids.map((i) => (started.includes(i) ? rec(i, new Date(2026, 11, 8, 10)) : rec(i))), NOW).newProblemId!;
+    const p = pickWith([]);
+    for (const other of ids.filter((i) => i !== p)) expect(pickWith([other])).toBe(p);
+    expect(pickWith(ids.filter((i) => i !== p))).toBe(p);
+    const next = pickWith([p]);
+    expect(next).not.toBe(p);
+    expect(ids).toContain(next);
+  });
+
   it('new pick: none when every problem has a session', () =>
     expect(pickToday([rec('a', daysAgo(2))], NOW).newProblemId).toBeUndefined());
 

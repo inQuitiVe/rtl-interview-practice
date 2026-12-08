@@ -33,8 +33,10 @@ export function pickToday(records: ProblemRecord[], now: number): TodayPicks {
   const today = localDay(now);
   const picks: TodayPicks = {};
 
-  const fresh = records.filter((r) => !r.latest).map((r) => r.problemId).sort();
-  if (fresh.length) picks.newProblemId = fresh[fnv1a(today) % fresh.length];
+  // Rendezvous hashing: each id has a fixed per-day rank, so starting another problem never moves the pick.
+  const fresh = records.filter((r) => !r.latest).map((r) => ({ id: r.problemId, rank: fnv1a(`${today}|${r.problemId}`) }));
+  fresh.sort((a, b) => a.rank - b.rank || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  if (fresh.length) picks.newProblemId = fresh[0].id;
 
   const candidates = records.flatMap((r) => {
     if (!r.latest || localDay(Date.parse(r.latest.state.createdAt)) === today) return [];
