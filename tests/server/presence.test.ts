@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clockEnd, loadPresence, markSeen } from '../../server/sessions/presence.ts';
@@ -28,5 +28,20 @@ describe('presence', () => {
     expect(clockEnd({ lastSeenAt: 1_000, away: [] }, 121_000)).toBe(121_000);
     expect(clockEnd({ lastSeenAt: 1_000, away: [] }, 121_001)).toBe(1_000);
     expect(clockEnd({ away: [] }, 5_000)).toBe(5_000);
+  });
+
+  it('without a sign of life on record, the last saved action stands in for it', () => {
+    expect(markSeen(dir, 170_000, () => 50_000)).toEqual({ away: false }); // exactly 2 minutes: not away
+    rmSync(join(dir, 'presence.json'));
+    expect(markSeen(dir, 200_000, () => 50_000)).toEqual({ away: true });
+    expect(loadPresence(dir)).toEqual({ lastSeenAt: 200_000, away: [{ from: 50_000, to: 200_000 }] });
+    expect(markSeen(dir, 400_000, () => 0)).toEqual({ away: true }); // once on record, the sign of life wins
+    expect(loadPresence(dir).away.at(-1)).toEqual({ from: 200_000, to: 400_000 });
+  });
+
+  it('clockEnd falls back to the last saved action when there is no sign of life on record', () => {
+    expect(clockEnd({ away: [] }, 200_000, 50_000)).toBe(50_000);
+    expect(clockEnd({ away: [] }, 170_000, 50_000)).toBe(170_000);
+    expect(clockEnd({ lastSeenAt: 150_000, away: [] }, 400_000, 50_000)).toBe(150_000);
   });
 });

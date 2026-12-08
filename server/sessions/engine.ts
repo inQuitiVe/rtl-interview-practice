@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import type {
   FollowupState, PhaseKey, Problem, ProblemSummary, SessionState, SessionSummary, SessionView, Settings, SimResult,
@@ -79,10 +79,16 @@ export function createEngine(d: EngineDeps): Engine {
     if (!SESSION_ID.test(id) || !existsSync(join(dir, 'state.json'))) throw new NotFoundError(`Unknown session "${id}"`);
     return dir;
   };
+  /**
+   * Stands in for the last sign of life of a session from before presence tracking: the later of its last timer
+   * event and the last save of its state.json (every action that changes a session saves it, e.g. a testbench run).
+   */
+  const lastActionAt = (dir: string, state: SessionState = loadState(dir)): number =>
+    Math.max(state.events.at(-1)?.at ?? 0, statSync(join(dir, 'state.json')).mtimeMs);
   /** dirOf plus a sign of life: every request for a session counts as one. */
   const seen = (id: string): string => {
     const dir = dirOf(id);
-    markSeen(dir, d.now());
+    markSeen(dir, d.now(), () => lastActionAt(dir));
     return dir;
   };
   const load = (id: string) => {
@@ -192,8 +198,9 @@ export function createEngine(d: EngineDeps): Engine {
 
   /** Times for the listings: the clock stops at the last sign of life of a session nobody has open. */
   const timesOf = (name: string, st: SessionState, now: number) => {
-    const p = loadPresence(join(s.sessionsDir, name));
-    return computeTimes(st.events, clockEnd(p, now), p.away);
+    const dir = join(s.sessionsDir, name);
+    const p = loadPresence(dir);
+    return computeTimes(st.events, clockEnd(p, now, p.lastSeenAt === undefined ? lastActionAt(dir, st) : undefined), p.away);
   };
 
   const view = (id: string): SessionView => {
@@ -223,7 +230,10 @@ export function createEngine(d: EngineDeps): Engine {
 
     view,
 
-    heartbeat: (id) => markSeen(dirOf(id), d.now()),
+    heartbeat: (id) => {
+      const dir = dirOf(id);
+      return markSeen(dir, d.now(), () => lastActionAt(dir));
+    },
 
     submitWhiteboard(id, i) {
       return locked(id, async () => {

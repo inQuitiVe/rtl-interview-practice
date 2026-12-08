@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import type { Mock } from 'vitest';
@@ -216,11 +216,24 @@ describe('engine', () => {
     expect(eng.listSessions()[0].totalActiveMs).toBe(60_000);
   });
 
-  it('a session from before this change starts tracking at its first sign of life', async () => {
+  it('a session from before this change stops at its last saved action', async () => {
     rmSync(join(dirOf(id), 'presence.json'));
+    const savedAt = new Date(clock + 60_000); // state.json last saved a minute in, e.g. by a testbench run
+    utimesSync(join(dirOf(id), 'state.json'), savedAt, savedAt);
     clock += 3_600_000;
-    expect(eng.heartbeat(id)).toEqual({ away: false });
-    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(3_600_000);
+    expect(eng.listSessions()[0].totalActiveMs).toBe(60_000);
+    expect(eng.heartbeat(id)).toEqual({ away: true });
+    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(60_000);
+  });
+
+  it('a session from before this change uses its last timer event when that is later than the last save', async () => {
+    clock += 90_000;
+    await passWhiteboard(); // last timer event: RTL starts 90 s in
+    rmSync(join(dirOf(id), 'presence.json'));
+    utimesSync(join(dirOf(id), 'state.json'), new Date(0), new Date(0)); // e.g. a folder restored with an old save time
+    clock += 3_600_000;
+    expect(eng.listSessions()[0].totalActiveMs).toBe(90_000);
+    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(90_000);
   });
 
   it('a heartbeat is answered while another request for the session runs, and survives its save', async () => {

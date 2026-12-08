@@ -30,11 +30,14 @@ export function loadPresence(dir: string): Presence {
 /**
  * Records a sign of life at `now`; `away` says whether it closed an away interval. A synchronous
  * read-modify-write with no await, so it never interleaves with another request, and it touches only presence.json.
+ * `lastActionAt` stands in for the previous sign of life when none is on record (sessions from before presence
+ * tracking); it is only called in that case.
  */
-export function markSeen(dir: string, now: number): { away: boolean } {
+export function markSeen(dir: string, now: number, lastActionAt?: () => number): { away: boolean } {
   const p = loadPresence(dir);
-  const away = p.lastSeenAt !== undefined && now - p.lastSeenAt > AWAY_AFTER_MS;
-  if (away) p.away.push({ from: p.lastSeenAt!, to: now });
+  const previous = p.lastSeenAt ?? lastActionAt?.();
+  const away = previous !== undefined && now - previous > AWAY_AFTER_MS;
+  if (away) p.away.push({ from: previous, to: now });
   p.lastSeenAt = now;
   const tmp = join(dir, 'presence.json.tmp');
   writeFileSync(tmp, JSON.stringify(p) + '\n');
@@ -42,7 +45,11 @@ export function markSeen(dir: string, now: number): { away: boolean } {
   return { away };
 }
 
-/** Where the clock stops when times are computed at `now`: at the last sign of life once it is stale. */
-export function clockEnd(p: Presence, now: number): number {
-  return p.lastSeenAt !== undefined && now - p.lastSeenAt > AWAY_AFTER_MS ? p.lastSeenAt : now;
+/**
+ * Where the clock stops when times are computed at `now`: at the last sign of life once it is stale, or at
+ * `lastActionAt` when no sign of life is on record.
+ */
+export function clockEnd(p: Presence, now: number, lastActionAt?: number): number {
+  const last = p.lastSeenAt ?? lastActionAt;
+  return last !== undefined && now - last > AWAY_AFTER_MS ? last : now;
 }
