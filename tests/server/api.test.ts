@@ -1,0 +1,124 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { HOST, buildApp } from '../../server/app.ts';
+import { loadSettings } from '../../server/config.ts';
+import { ClaudeError } from '../../server/judge/claude.ts';
+import { loadProblem } from '../../server/problems/bank.ts';
+import { BusyError, NotFoundError, PhaseError, ValidationError, createEngine, type Engine } from '../../server/sessions/engine.ts';
+
+const problem = loadProblem('tests/fixtures/problems', 'mini');
+const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
+let engine: Engine;
+let app: FastifyInstance;
+
+const makeEngine = () =>
+  createEngine({
+    settings: { ...loadSettings(), sessionsDir: mkdtempSync(join(tmpdir(), 'api-sessions-')) },
+    problems: [problem],
+    judge: {
+      whiteboard: async () => ({ missing: [], satisfied: ['A', 'B', 'P'], observations: 'SECRET-OBSERVATION' }),
+      codeReview: async () => ({ score: 4, comments: 'c', met: [], unmet: [] }),
+      discussion: async () => ({ score: 3, feedback: 'f', met: [], unmet: [] }),
+    },
+    simulate: async (o) => {
+      writeFileSync(join(o.workDir, 'wave.vcd'), '$date');
+      return { status: 'pass', tests: [{ name: 't', passed: true }], log: 'ok', vcdPath: join(o.workDir, 'wave.vcd') };
+    },
+    lint: async () => [],
+    now: () => Date.now(),
+  });
+
+beforeEach(() => {
+  engine = makeEngine();
+  app = buildApp(engine);
+});
+afterEach(async () => {
+  await app.close();
+});
+
+const post = (url: string, payload?: object) => app.inject({ method: 'POST', url, payload: payload ?? {} });
+
+describe('HTTP API', () => {
+  it('problem list leaks no rubric text', async () => {
+    const res = await app.inject('/api/problems');
+    expect(res.statusCode).toBe(200);
+    for (const w of problem.rubric.whiteboard) {
+      expect(res.body).not.toContain(w.point);
+      w.hints.forEach((h) => expect(res.body).not.toContain(h));
+    }
+    problem.followups.forEach((f) => expect(res.body).not.toContain(f.prompt));
+    expect(res.json()[0].meta.id).toBe('mini');
+  });
+
+  it.each([
+    [new ValidationError('x'), 400],
+    [new PhaseError('x'), 409],
+    [new BusyError('x'), 409],
+    [new NotFoundError('x'), 404],
+    [new ClaudeError('timeout', 'x'), 502],
+  ])('maps %o to %i', async (err, code) => {
+    vi.spyOn(engine, 'appeal').mockRejectedValueOnce(err);
+    const res = await post('/api/sessions/s1/appeal');
+    expect(res.statusCode).toBe(code);
+    expect(res.json().error).toBe('x');
+  });
+
+  it('a Claude failure reports its kind', async () => {
+    vi.spyOn(engine, 'runReview').mockRejectedValueOnce(new ClaudeError('schema', 'bad answer'));
+    const res = await post('/api/sessions/s1/review');
+    expect(res.json()).toEqual({ error: 'bad answer', kind: 'schema' });
+  });
+
+  it('rejects path tricks in file names', async () => expect((await app.inject('/api/sessions/s1/files/..%2Fstate.json')).statusCode).toBe(400));
+
+  it('binds to localhost', () => expect(HOST).toBe('127.0.0.1'));
+
+  it('rejects malformed bodies', async () => {
+    expect((await post('/api/sessions', {})).statusCode).toBe(400);
+    expect((await post('/api/sessions/s1/rtl', { code: 5 })).statusCode).toBe(400);
+    expect((await post('/api/sessions/s1/followups/abc', { answer: 'x' })).statusCode).toBe(400);
+  });
+
+  it('runs a session over HTTP and serves only its attempt files', async () => {
+    const started = await post('/api/sessions', { problemId: 'mini' });
+    expect(started.statusCode).toBe(200);
+    const id: string = started.json().state.id;
+    expect((await app.inject(`/api/sessions/${id}/whiteboard/latest`)).statusCode).toBe(404);
+
+    const wb = await post(`/api/sessions/${id}/whiteboard`, { pngBase64: PNG, scene: { elements: [] }, ports: 'p', tradeoffs: 't' });
+    expect(wb.statusCode).toBe(200);
+    expect(wb.json().state.phase).toBe('rtl');
+    expect(wb.body).not.toContain('SECRET-OBSERVATION');
+    expect((await app.inject(`/api/sessions/${id}/whiteboard/latest`)).json()).toMatchObject({ ports: 'p', tradeoffs: 't' });
+
+    const rtl = await post(`/api/sessions/${id}/rtl`, { code: 'module dummy; endmodule' });
+    expect(rtl.json()).toMatchObject({ view: { state: { phase: 'review' } }, sim: { status: 'pass', vcdPath: 'sim-attempt-1.vcd' } });
+    const file = await app.inject(`/api/sessions/${id}/files/rtl-attempt-1.sv`);
+    expect(file.statusCode).toBe(200);
+    expect(file.body).toBe('module dummy; endmodule');
+    expect((await app.inject(`/api/sessions/${id}/files/sim-attempt-1.vcd`)).statusCode).toBe(200);
+    expect((await app.inject(`/api/sessions/${id}/files/state.json`)).statusCode).toBe(404);
+    expect((await app.inject(`/api/sessions/${id}/files/ai-whiteboard-r1.json`)).statusCode).toBe(404);
+
+    await post(`/api/sessions/${id}/review`);
+    const fu = await post(`/api/sessions/${id}/followups/0`, { code: 'module dummy; endmodule' });
+    expect(fu.json().sim.vcdPath).toBe('followup-01/sim-attempt-1.vcd');
+    expect((await app.inject(`/api/sessions/${id}/files/followup-01/sim-attempt-1.vcd`)).statusCode).toBe(200);
+    expect((await app.inject(`/api/sessions/${id}/files/followup-01/answer.md`)).statusCode).toBe(404);
+
+    const list = await app.inject('/api/sessions');
+    expect(list.json()[0]).toMatchObject({ id, problemId: 'mini' });
+  });
+
+  it('serves the built web app with a fallback to index.html', async () => {
+    const dist = mkdtempSync(join(tmpdir(), 'dist-'));
+    writeFileSync(join(dist, 'index.html'), '<html>APP</html>');
+    const web = buildApp(engine, { staticDir: dist });
+    expect((await web.inject('/')).body).toContain('APP');
+    expect((await web.inject('/history')).body).toContain('APP');
+    expect((await web.inject('/api/nope')).statusCode).toBe(404);
+    await web.close();
+  });
+});

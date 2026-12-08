@@ -1,0 +1,102 @@
+import { readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import fastifyStatic from '@fastify/static';
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
+import { ClaudeError } from './judge/claude.ts';
+import { BusyError, NotFoundError, PhaseError, ValidationError, type Engine } from './sessions/engine.ts';
+
+/** The server only ever listens on loopback: it runs local tools (verilator, claude) for one person. */
+export const HOST = '127.0.0.1';
+
+const BODY_LIMIT = 15 * 1024 * 1024;
+const FILE_NAME = /^[\w.-]+$/;
+const FOLLOWUP_DIR = /^followup-\d{2}$/;
+/** Files the client may download. AI outputs and state.json stay server-side (they hold what is hidden until the summary). */
+const SERVABLE = /^(rtl-attempt-\d+\.sv|sim-attempt-\d+\.(log|vcd)|whiteboard-r\d+\.(png|excalidraw))$/;
+const CONTENT_TYPES: Record<string, string> = {
+  '.sv': 'text/plain; charset=utf-8',
+  '.log': 'text/plain; charset=utf-8',
+  '.vcd': 'application/octet-stream',
+  '.png': 'image/png',
+  '.excalidraw': 'application/json',
+};
+
+const str = { type: 'string' } as const;
+const body = (properties: Record<string, object>, required: string[]) => ({ body: { type: 'object', properties, required } });
+type IdParams = { Params: { id: string } };
+
+function statusOf(err: unknown): number {
+  if (err instanceof ValidationError) return 400;
+  if (err instanceof NotFoundError) return 404;
+  if (err instanceof PhaseError || err instanceof BusyError) return 409;
+  if (err instanceof ClaudeError) return 502;
+  const code = (err as FastifyError).statusCode;
+  return typeof code === 'number' && code >= 400 && code < 500 ? code : 500;
+}
+
+export function buildApp(engine: Engine, opts: { staticDir?: string } = {}): FastifyInstance {
+  const app = Fastify({ bodyLimit: BODY_LIMIT, ajv: { customOptions: { coerceTypes: false } } });
+
+  app.setErrorHandler((err, _req, reply) => {
+    const status = statusOf(err);
+    const message = err instanceof Error ? err.message : String(err);
+    if (status === 500) console.error(err);
+    void reply.code(status).send(err instanceof ClaudeError ? { error: message, kind: err.kind } : { error: message });
+  });
+
+  app.get('/api/problems', async () => engine.listProblems());
+  app.get('/api/sessions', async () => engine.listSessions());
+  app.post<{ Body: { problemId: string } }>('/api/sessions', { schema: body({ problemId: str }, ['problemId']) }, async (req) => engine.start(req.body.problemId));
+  app.get<IdParams>('/api/sessions/:id', async (req) => engine.view(req.params.id));
+
+  app.get<IdParams>('/api/sessions/:id/whiteboard/latest', async (req, reply) => {
+    const latest = engine.latestWhiteboard(req.params.id);
+    return latest ?? reply.code(404).send({ error: 'No whiteboard has been submitted yet' });
+  });
+  app.post<IdParams & { Body: { pngBase64: string; scene: unknown; ports: string; tradeoffs: string } }>(
+    '/api/sessions/:id/whiteboard',
+    { schema: body({ pngBase64: str, scene: {}, ports: str, tradeoffs: str }, ['pngBase64', 'ports', 'tradeoffs']) },
+    async (req) => engine.submitWhiteboard(req.params.id, req.body),
+  );
+  app.post<IdParams>('/api/sessions/:id/appeal', async (req) => engine.appeal(req.params.id));
+  app.post<IdParams & { Body: { code: string } }>('/api/sessions/:id/rtl', { schema: body({ code: str }, ['code']) }, async (req) =>
+    engine.submitRtl(req.params.id, req.body.code),
+  );
+  app.post<IdParams>('/api/sessions/:id/review', async (req) => engine.runReview(req.params.id));
+  app.post<{ Params: { id: string; index: string }; Body: { code?: string; answer?: string; notes?: string } }>(
+    '/api/sessions/:id/followups/:index',
+    {
+      schema: {
+        params: { type: 'object', properties: { id: str, index: { type: 'string', pattern: '^[0-9]+$' } }, required: ['id', 'index'] },
+        ...body({ code: str, answer: str, notes: str }, []),
+      },
+    },
+    async (req) => engine.submitFollowup(req.params.id, Number(req.params.index), req.body),
+  );
+
+  const sendFile = (reply: FastifyReply, id: string, sub: string | undefined, name: string) => {
+    if (!FILE_NAME.test(name) || (sub !== undefined && !FOLLOWUP_DIR.test(sub))) return reply.code(400).send({ error: 'Invalid file name' });
+    if (!SERVABLE.test(name)) return reply.code(404).send({ error: 'Not available' });
+    const path = engine.sessionFile(id, sub ? `${sub}/${name}` : name);
+    const type = CONTENT_TYPES[extname(name)] ?? 'application/octet-stream';
+    if (extname(name) === '.vcd') void reply.header('content-disposition', `attachment; filename="${name}"`);
+    return reply.type(type).send(readFileSync(path));
+  };
+  app.get<{ Params: { id: string; name: string } }>('/api/sessions/:id/files/:name', async (req, reply) => sendFile(reply, req.params.id, undefined, req.params.name));
+  app.get<{ Params: { id: string; sub: string; name: string } }>('/api/sessions/:id/files/:sub/:name', async (req, reply) =>
+    sendFile(reply, req.params.id, req.params.sub, req.params.name),
+  );
+
+  if (opts.staticDir) {
+    void app.register(fastifyStatic, { root: opts.staticDir });
+    // Client-side routes (e.g. /history) get index.html; unknown /api routes stay JSON 404s.
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === 'GET' && !req.url.startsWith('/api/')) return reply.sendFile('index.html');
+      return reply.code(404).send({ error: 'Not found' });
+    });
+  } else {
+    app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: 'Not found' }));
+  }
+
+  return app;
+}
