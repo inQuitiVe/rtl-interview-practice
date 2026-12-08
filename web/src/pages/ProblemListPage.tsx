@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Difficulty, ProblemSummary } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { ProblemCard } from '../components/ProblemCard.tsx';
 import { allCompanies, allTags, filterAndSortProblems, type ProblemSort } from '../lib/problemList.ts';
-import { formatElapsed } from '../lib/timer.ts';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
@@ -16,6 +16,7 @@ export function ProblemListPage() {
   const [company, setCompany] = useState('');
   const [sort, setSort] = useState<ProblemSort>('never-attempted');
   const [starting, setStarting] = useState<string | null>(null);
+  const now = Date.now();
 
   useEffect(() => {
     api.listProblems().then(setProblems, (e: Error) => setError(e.message));
@@ -39,93 +40,59 @@ export function ProblemListPage() {
   }
 
   return (
-    <section>
-      <h1>Problems</h1>
+    <section className="problem-page">
+      <h2>All problems</h2>
       <div className="filters">
-        <label>
-          Tag
-          <select value={tag} onChange={(e) => setTag(e.target.value)}>
-            <option value="">All</option>
-            {allTags(problems ?? []).map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Difficulty
-          <select value={difficulty} onChange={(e) => setDifficulty(e.target.value as Difficulty | '')}>
-            <option value="">All</option>
-            {DIFFICULTIES.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Company
-          <select value={company} onChange={(e) => setCompany(e.target.value)}>
-            <option value="">All</option>
-            {allCompanies(problems ?? []).map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Sort
-          <select value={sort} onChange={(e) => setSort(e.target.value as ProblemSort)}>
-            <option value="never-attempted">Never attempted first</option>
-            <option value="least-recent">Least recently practiced</option>
-          </select>
-        </label>
+        <div role="group" aria-label="Difficulty" className="chips">
+          {(['', ...DIFFICULTIES] as const).map((d) => (
+            <button
+              key={d || 'all'}
+              type="button"
+              className={`chip${difficulty === d ? ' on' : ''}`}
+              aria-pressed={difficulty === d}
+              onClick={() => setDifficulty(d)}
+            >
+              {d === '' ? 'All' : d.charAt(0).toUpperCase() + d.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="filter-selects">
+          <label>
+            Tag
+            <select value={tag} onChange={(e) => setTag(e.target.value)}>
+              <option value="">All</option>
+              {allTags(problems ?? []).map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Company
+            <select value={company} onChange={(e) => setCompany(e.target.value)}>
+              <option value="">All</option>
+              {allCompanies(problems ?? []).map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Sort
+            <select value={sort} onChange={(e) => setSort(e.target.value as ProblemSort)}>
+              <option value="never-attempted">Never attempted first</option>
+              <option value="least-recent">Least recently practiced</option>
+            </select>
+          </label>
+        </div>
       </div>
       {error && <p className="error">{error}</p>}
       {!problems && !error && <p>Loading…</p>}
       {problems && (
-        <table className="list">
-          <thead>
-            <tr>
-              <th>Problem</th>
-              <th>Difficulty</th>
-              <th>Tags</th>
-              <th>Companies</th>
-              <th>Attempts</th>
-              <th>Last practiced</th>
-              <th>Best time</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((p) => (
-              <tr key={p.meta.id}>
-                <td>{p.meta.title}</td>
-                <td><span className={`badge ${p.meta.difficulty}`}>{p.meta.difficulty}</span></td>
-                <td>{p.meta.tags.join(', ')}</td>
-                <td>
-                  {p.meta.companies.length === 0
-                    ? '—'
-                    : p.meta.companies.map((c, i) => (
-                        <Fragment key={c.name}>
-                          {i > 0 && ', '}
-                          <span title={c.note ? `${c.source} — ${c.note}` : c.source}>{c.name}</span>
-                        </Fragment>
-                      ))}
-                </td>
-                <td>{p.attempts}</td>
-                <td>{p.lastPracticedAt ? new Date(p.lastPracticedAt).toLocaleDateString() : 'never'}</td>
-                <td>{p.bestTotalMs !== undefined ? formatElapsed(p.bestTotalMs) : '—'}</td>
-                <td>
-                  <button onClick={() => start(p.meta.id)} disabled={starting !== null}>
-                    {starting === p.meta.id ? 'Starting…' : 'Start'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {shown.length === 0 && (
-              <tr>
-                <td colSpan={8}>No problems match these filters.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+        <div className="card-grid">
+          {shown.map((p) => (
+            <ProblemCard key={p.meta.id} problem={p} now={now} onStart={start} starting={starting} />
+          ))}
+          {shown.length === 0 && <p>No problems match these filters.</p>}
+        </div>
       )}
     </section>
   );
