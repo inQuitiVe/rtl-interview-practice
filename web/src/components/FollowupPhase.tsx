@@ -71,6 +71,13 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
     }
   }
 
+  const resetToStarter = () => {
+    if (!window.confirm('Replace your code with the starter? The code in the editor now will be lost.')) return;
+    const starter = cf.starterCode ?? '';
+    setCode(starter);
+    saveDraft(id, `followup-${cf.index}`, starter);
+  };
+
   const fs = view.state.followups[cf.index];
   return (
     <div className="phase">
@@ -106,6 +113,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
             <button onClick={submit} disabled={pending || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
               {pending ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
             </button>
+            <button className="secondary" onClick={resetToStarter} disabled={pending}>Reset to starter</button>
             <button className="secondary" onClick={giveUp} disabled={pending}>Give up</button>
             <span className="muted">Runs so far: {fs?.attempts ?? 0}</span>
             {error && <span className="error">{error.message}</span>}

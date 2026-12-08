@@ -48,6 +48,13 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
     return run(async () => onView(await api.giveUp(id, 'rtl')));
   };
 
+  const resetToStarter = () => {
+    if (!window.confirm('Replace your code with the starter? The code in the editor now will be lost.')) return;
+    const starter = skeleton(top);
+    setCode(starter);
+    saveDraft(id, 'rtl', starter);
+  };
+
   return (
     <div className="phase">
       <p className="muted">
@@ -65,6 +72,7 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
         <button onClick={submit} disabled={running || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
           {running ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
         </button>
+        <button className="secondary" onClick={resetToStarter} disabled={running}>Reset to starter</button>
         <button className="secondary" onClick={giveUp} disabled={running}>Give up</button>
         <span className="muted">Runs so far: {view.state.rtl.attempts}</span>
         {error && <span className="error">{error}</span>}
