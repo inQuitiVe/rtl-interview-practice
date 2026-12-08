@@ -3,12 +3,18 @@ import { resolve } from 'node:path';
 import { HOST, buildApp } from './app.ts';
 import { loadSettings } from './config.ts';
 import { createClaudeJudge } from './judge/judges.ts';
-import { loadBank } from './problems/bank.ts';
+import { loadValidBank } from './problems/bank.ts';
 import { createEngine } from './sessions/engine.ts';
 import { runLint, runSimulation } from './sim/verilator.ts';
 
 const settings = loadSettings();
-const problems = loadBank(settings.problemsDir);
+let problems;
+try {
+  problems = loadValidBank(settings.problemsDir);
+} catch (err) {
+  console.error(err instanceof Error ? err.message : String(err));
+  process.exit(1);
+}
 const engine = createEngine({
   settings,
   problems,

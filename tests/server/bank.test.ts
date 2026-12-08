@@ -2,7 +2,7 @@ import { appendFileSync, cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CompanyRef } from '../../shared/types.ts';
-import { loadBank, loadProblem, toPublicProblem, validateProblemShape } from '../../server/problems/bank.ts';
+import { loadBank, loadProblem, loadValidBank, toPublicProblem, validateProblemShape } from '../../server/problems/bank.ts';
 import { loadSettings } from '../../server/config.ts';
 
 describe('problem bank', () => {
@@ -63,5 +63,17 @@ describe('problem bank', () => {
     expect(withCompanies([{ name: 'Acme', source: 'x', note: 3 }])).toMatch(BAD);
     expect(withCompanies([{ name: 'Acme', source: 'x' }, { name: 'Acme', source: 'y' }])).toMatch(/mini: company "Acme" is listed twice/);
     expect(withCompanies([{ name: 'Acme', source: 'x' }, { name: 'acme', source: 'y', note: 'n' }])).toBe('');
+  });
+
+  it('loadValidBank returns the same problems as loadBank for a valid bank', () => {
+    expect(loadValidBank('tests/fixtures/problems').map((p) => p.meta.id)).toEqual(loadBank('tests/fixtures/problems').map((p) => p.meta.id));
+  });
+
+  it('loadValidBank refuses a bank with shape errors', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bank-invalid-'));
+    cpSync('tests/fixtures/problems/mini', join(dir, 'mini'), { recursive: true });
+    appendFileSync(join(dir, 'mini', 'meta.yaml'), 'companies: Nvidia\n');
+    expect(() => loadValidBank(dir)).toThrow(/Problem bank has errors/);
+    expect(() => loadValidBank(dir)).toThrow(/mini: companies must be a list of \{ name, source, note\? \} entries/);
   });
 });

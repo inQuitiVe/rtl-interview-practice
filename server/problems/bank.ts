@@ -50,6 +50,15 @@ export function loadBank(dir: string): Problem[] {
     .map((name) => loadProblem(dir, name));
 }
 
+export function loadValidBank(dir: string): Problem[] {
+  const problems = loadBank(dir);
+  const errors = problems.flatMap((p) => validateProblemShape(p));
+  if (errors.length > 0) {
+    throw new Error(`Problem bank has errors (fix them, then run npm run validate-bank):\n${errors.join('\n')}`);
+  }
+  return problems;
+}
+
 export function toPublicProblem(p: Problem): PublicProblem {
   return { meta: p.meta, statement: p.statement, followupCount: p.followups.length };
 }
