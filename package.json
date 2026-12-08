@@ -1,0 +1,40 @@
+{
+  "name": "rtl-interview-practice",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n server,web \"tsx watch server/index.ts\" \"vite --config web/vite.config.ts\"",
+    "start": "vite build --config web/vite.config.ts && tsx server/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "validate-bank": "tsx scripts/validate-bank.ts",
+    "judge": "tsx scripts/judge.ts"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "^0.18.1",
+    "@fastify/static": "^11.0.0",
+    "@monaco-editor/react": "^4.7.0",
+    "ajv": "^8.20.0",
+    "fastify": "^5.12.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.7",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "jsdom": "^31.0.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

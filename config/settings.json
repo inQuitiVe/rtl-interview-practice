@@ -1,0 +1,11 @@
+{
+  "claudeCommand": "claude",
+  "model": null,
+  "claudeTimeoutMs": 180000,
+  "simBuildTimeoutMs": 120000,
+  "simRunTimeoutMs": 10000,
+  "port": 5174,
+  "problemsDir": "problems",
+  "sessionsDir": "sessions",
+  "logsDir": "logs"
+}

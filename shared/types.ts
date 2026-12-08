@@ -1,0 +1,56 @@
+export type Difficulty = 'easy' | 'medium' | 'hard';
+export interface ProblemMeta { id: string; title: string; difficulty: Difficulty; tags: string[]; suggestedMinutes: number; topModule: string }
+export interface WhiteboardPoint { id: string; level: 'must' | 'plus'; point: string; hints: string[] }
+export interface ReviewPoint { id: string; point: string }
+export interface Rubric { whiteboard: WhiteboardPoint[]; code_review: ReviewPoint[] }
+export interface Followup { id: string; dir: string; type: 'code' | 'discussion'; title: string; prompt: string; topModule?: string; points: ReviewPoint[] }
+export interface Problem { meta: ProblemMeta; statement: string; rubric: Rubric; dir: string; followups: Followup[] }
+export interface PublicProblem { meta: ProblemMeta; statement: string; followupCount: number }
+
+export interface TestCaseResult { name: string; passed: boolean; cycle?: number; expected?: string; got?: string }
+export type SimStatus = 'pass' | 'fail' | 'compile_error' | 'timeout';
+export interface SimResult { status: SimStatus; tests: TestCaseResult[]; log: string; vcdPath?: string }
+
+export interface WhiteboardJudgeResult { missing: string[]; satisfied: string[]; observations: string }
+export interface CodeReviewResult { score: number; comments: string; met: string[]; unmet: string[] }
+export interface DiscussionResult { score: number; feedback: string; met: string[]; unmet: string[] }
+
+export type PhaseKey = 'whiteboard' | 'rtl' | 'review' | `followup-${number}` | 'done';
+export interface TimerEvent { at: number; type: 'phase_start' | 'ai_start' | 'ai_end'; phase: PhaseKey }
+export interface PhaseTime { activeMs: number; aiWaitMs: number }
+
+export interface WhiteboardState {
+  round: number; passed: boolean; completedWithHints: boolean; appealed: boolean;
+  visibleHints: { pointId: string; text: string }[]; revealedPoints: string[]; missingPlus: string[]; observations: string[];
+}
+export interface RtlState { attempts: number; passed: boolean; lastPassingFile?: string; lintWarnings: string[] }
+export interface FollowupState {
+  id: string; type: 'code' | 'discussion'; attempts: number; passed: boolean; score?: number;
+  feedback?: string; referencePoints?: string[]; notes?: string; lastPassingFile?: string;
+}
+export interface SessionState {
+  id: string; problemId: string; createdAt: string; phase: PhaseKey; events: TimerEvent[];
+  whiteboard: WhiteboardState; rtl: RtlState; review?: CodeReviewResult; followups: FollowupState[];
+}
+
+export interface PhaseScores { whiteboard?: number; rtl?: number; review?: number; followups: (number | undefined)[] }
+export interface SessionView {
+  state: SessionState; // whiteboard.observations is [] unless phase === 'done'
+  problem: PublicProblem;
+  currentFollowup?: { index: number; id: string; type: 'code' | 'discussion'; title: string; prompt: string; starterCode?: string };
+  times: {
+    byPhase: Partial<Record<PhaseKey, PhaseTime>>; totalActiveMs: number; overtime: boolean;
+    currentPhaseStartedAt: number; aiWaitMsInCurrentPhase: number;
+  };
+  scores: PhaseScores;
+}
+export interface ProblemSummary { meta: ProblemMeta; attempts: number; lastPracticedAt?: string; bestTotalMs?: number }
+export interface SessionSummary {
+  id: string; problemId: string; title: string; createdAt: string; phase: PhaseKey;
+  totalActiveMs: number; whiteboardRounds: number; rtlAttempts: number; flags: string[];
+}
+
+export interface Settings {
+  claudeCommand: string; model: string | null; claudeTimeoutMs: number; simBuildTimeoutMs: number;
+  simRunTimeoutMs: number; port: number; problemsDir: string; sessionsDir: string; logsDir: string;
+}
