@@ -1,0 +1,7 @@
+node_modules/
+sessions/
+logs/
+**/obj/
+*.vcd
+web/dist/
+.superpowers/
