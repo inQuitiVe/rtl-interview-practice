@@ -1,0 +1,5 @@
+points:
+  - id: param
+    point: Uses a parameter for the target count
+  - id: width
+    point: Sizes the counter from the parameter

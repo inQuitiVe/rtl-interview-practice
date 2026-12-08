@@ -1,0 +1,7 @@
+points:
+  - id: explicit-wrap
+    point: Pointers no longer wrap for free on binary overflow; they need an explicit wrap after entry DEPTH-1 (compare and reset), which adds a compare to the increment path
+  - id: full-empty
+    point: Explains how full and empty are still told apart when the pointers are equal, for example a lap bit that toggles on each explicit wrap, or an occupancy counter
+  - id: cost
+    point: Names the costs, such as extra compare and mux logic on the pointer path, storage that may be rounded up to 16 entries anyway, and, for an asynchronous FIFO, that a plain Gray code truncated to 12 states does not change one bit at the wrap, so a special sequence or a power-of-two depth is needed

@@ -1,0 +1,42 @@
+whiteboard:
+  - id: full-empty
+    level: must
+    point: Full and empty are both detected correctly, including telling them apart when the read and write positions are the same
+    hints:
+      - Right after reset, and again after DEPTH writes with no reads, where do the read and write positions point?
+      - What extra information would let you tell "nothing stored" apart from "every entry stored"?
+  - id: pointer-wrap
+    level: must
+    point: The read and write positions wrap from the last entry back to the first, so the storage is reused as a ring
+    hints:
+      - After the write position reaches the last entry, where does the next write go?
+      - Walk through DEPTH + 1 writes with reads in between. Which entry does each write land in?
+  - id: simultaneous-rw
+    level: must
+    point: A read and a write in the same cycle are handled correctly, including when the FIFO is full or empty, and the occupancy stays consistent
+    hints:
+      - If wr_en and rd_en are both high in one cycle, how should the number of stored entries change?
+      - Try that same cycle when the FIFO is full, and again when it is empty. Which request is accepted in each case?
+  - id: storage-tradeoff
+    level: plus
+    point: Discusses what the storage is built from (flip-flops versus an SRAM macro) and how depth and width drive that choice in area, power, and read timing
+    hints:
+      - What would the storage physically be for DEPTH = 16, and for DEPTH = 4096?
+      - How does that choice affect area, and when the read data becomes available?
+  - id: status-timing
+    level: plus
+    point: Discusses whether full and empty are registered or derived combinationally from the pointers, and the timing cost of each
+    hints:
+      - How much logic sits between the pointer flip-flops and the full output?
+      - What would it take to drive full and empty straight from flip-flops, and what does that cost?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: no-latch
+    point: Every branch of combinational logic assigns every output, so no latches are inferred
+  - id: parameterized
+    point: Widths and depths are derived from WIDTH and DEPTH; nothing is hard-coded to 8 or 16
+  - id: guarded-updates
+    point: Writes and reads are qualified by full and empty, so ignored requests change no state
+  - id: reset-scope
+    point: Pointers and status are reset; the storage array is not reset without a reason

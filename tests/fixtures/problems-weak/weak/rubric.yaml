@@ -1,0 +1,22 @@
+whiteboard:
+  - id: A
+    level: must
+    point: The counter stops at exactly three cycles after start
+    hints:
+      - MINI-HINT-A0 How do you know when three cycles have passed?
+      - MINI-HINT-A1 What compares the count against the target?
+  - id: B
+    level: must
+    point: Done is asserted for exactly one cycle
+    hints:
+      - MINI-HINT-B0 What happens to done on the cycle after it rises?
+      - MINI-HINT-B1 Is done a level or a pulse?
+  - id: P
+    level: plus
+    point: Discusses registering done versus deriving it combinationally
+    hints:
+      - MINI-HINT-P0 Where does done come from?
+      - MINI-HINT-P1 What timing does each option give?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments

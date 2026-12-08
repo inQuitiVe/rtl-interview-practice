@@ -1,0 +1,3 @@
+type: code
+title: Asynchronous FIFO
+topModule: async_fifo

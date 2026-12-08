@@ -1,0 +1,6 @@
+id: sync-fifo
+title: Synchronous FIFO
+difficulty: easy
+tags: [fifo, memory]
+suggestedMinutes: 30
+topModule: sync_fifo
