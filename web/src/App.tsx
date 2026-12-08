@@ -1,0 +1,28 @@
+import { NavLink, Route, Routes } from 'react-router-dom';
+import { HistoryPage } from './pages/HistoryPage.tsx';
+import { ProblemListPage } from './pages/ProblemListPage.tsx';
+import { SessionPage } from './pages/SessionPage.tsx';
+import { SummaryPage } from './pages/SummaryPage.tsx';
+
+export function App() {
+  return (
+    <div className="app">
+      <header className="topbar">
+        <span className="brand">RTL Practice</span>
+        <nav>
+          <NavLink to="/" end>Problems</NavLink>
+          <NavLink to="/history">History</NavLink>
+        </nav>
+      </header>
+      <main>
+        <Routes>
+          <Route path="/" element={<ProblemListPage />} />
+          <Route path="/session/:id" element={<SessionPage />} />
+          <Route path="/session/:id/summary" element={<SummaryPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="*" element={<p>Page not found.</p>} />
+        </Routes>
+      </main>
+    </div>
+  );
+}

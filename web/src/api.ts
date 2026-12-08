@@ -1,0 +1,59 @@
+import type { ProblemSummary, SessionSummary, SessionView, SimResult } from '../../shared/types.ts';
+
+export class ApiError extends Error {
+  status: number;
+  kind?: string;
+  constructor(status: number, message: string, kind?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.kind = kind;
+  }
+}
+
+async function request<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: method === 'POST' ? { 'content-type': 'application/json' } : undefined,
+    body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
+  });
+  const text = await res.text();
+  let data: unknown;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = undefined;
+  }
+  if (!res.ok) {
+    const err = data as { error?: string; kind?: string } | undefined;
+    throw new ApiError(res.status, err?.error ?? (text || res.statusText), err?.kind);
+  }
+  return data as T;
+}
+
+const s = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
+
+export interface WhiteboardBody { pngBase64: string; scene: unknown; ports: string; tradeoffs: string }
+export interface FollowupBody { code?: string; answer?: string; notes?: string }
+
+export const api = {
+  listProblems: () => request<ProblemSummary[]>('GET', '/api/problems'),
+  listSessions: () => request<SessionSummary[]>('GET', '/api/sessions'),
+  startSession: (problemId: string) => request<SessionView>('POST', '/api/sessions', { problemId }),
+  getSession: (id: string) => request<SessionView>('GET', s(id)),
+  async latestWhiteboard(id: string): Promise<{ scene: unknown; ports: string; tradeoffs: string } | null> {
+    try {
+      return await request('GET', `${s(id)}/whiteboard/latest`);
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
+  submitWhiteboard: (id: string, body: WhiteboardBody) => request<SessionView>('POST', `${s(id)}/whiteboard`, body),
+  appeal: (id: string) => request<SessionView>('POST', `${s(id)}/appeal`),
+  submitRtl: (id: string, code: string) => request<{ view: SessionView; sim: SimResult }>('POST', `${s(id)}/rtl`, { code }),
+  runReview: (id: string) => request<SessionView>('POST', `${s(id)}/review`),
+  submitFollowup: (id: string, index: number, body: FollowupBody) => request<{ view: SessionView; sim?: SimResult }>('POST', `${s(id)}/followups/${index}`, body),
+  /** URL of a session file such as "sim-attempt-2.vcd" or "followup-01/sim-attempt-1.vcd". */
+  fileUrl: (id: string, rel: string) => `${s(id)}/files/${rel.split('/').map(encodeURIComponent).join('/')}`,
+};

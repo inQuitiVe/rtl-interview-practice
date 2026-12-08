@@ -1,0 +1,52 @@
+:root {
+  --bg: #f7f7f5;
+  --panel: #ffffff;
+  --text: #1d1d1f;
+  --muted: #6b6b70;
+  --border: #dcdcd8;
+  --accent: #2f5bd3;
+  --ok: #1f7a3d;
+  --bad: #b3261e;
+  --warn: #9a6200;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.4rem; margin: 0 0 1rem; }
+h2 { font-size: 1.1rem; margin: 1.2rem 0 0.6rem; }
+code, pre, textarea.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.85rem; }
+pre { background: #f0f0ec; padding: 0.6rem; border-radius: 6px; overflow: auto; max-height: 20rem; white-space: pre-wrap; }
+
+.topbar { display: flex; align-items: center; gap: 1.5rem; padding: 0.6rem 1.2rem; background: var(--panel); border-bottom: 1px solid var(--border); }
+.brand { font-weight: 700; }
+.topbar nav { display: flex; gap: 1rem; }
+.topbar a { color: var(--muted); text-decoration: none; }
+.topbar a.active { color: var(--accent); font-weight: 600; }
+main { padding: 1.2rem; }
+
+button { font: inherit; padding: 0.4rem 0.9rem; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+button.secondary { background: transparent; color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+select, input, textarea { font: inherit; padding: 0.3rem 0.4rem; border: 1px solid var(--border); border-radius: 6px; background: white; }
+label { display: inline-flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+
+.filters { display: flex; gap: 1rem; margin-bottom: 1rem; }
+table.list { width: 100%; border-collapse: collapse; background: var(--panel); }
+table.list th, table.list td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+table.list th { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+
+.badge { font-size: 0.75rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: #e8e8e4; }
+.badge.easy { background: #dff1e4; color: var(--ok); }
+.badge.medium { background: #fbefd8; color: var(--warn); }
+.badge.hard { background: #f8dedb; color: var(--bad); }
+
+.error { color: var(--bad); white-space: pre-wrap; }
+.ok { color: var(--ok); }
+
+.timer { display: flex; gap: 1rem; align-items: center; font-variant-numeric: tabular-nums; }
+.timer .waiting { color: var(--warn); }
+.timer.overtime strong { color: var(--bad); }
+.timer .overtime-label { font-size: 0.75rem; color: var(--bad); text-transform: uppercase; }
