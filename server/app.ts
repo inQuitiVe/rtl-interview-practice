@@ -25,6 +25,24 @@ const str = { type: 'string' } as const;
 const body = (properties: Record<string, object>, required: string[]) => ({ body: { type: 'object', properties, required } });
 type IdParams = { Params: { id: string } };
 
+/**
+ * Binding to loopback does not stop a web page from reaching the server: a page can POST to
+ * 127.0.0.1 cross-site, or rebind its own domain name to 127.0.0.1. So every request must name a
+ * loopback Host, and an Origin (when sent) must be loopback too. Any port is allowed: the Vite dev
+ * proxy forwards the browser's Host (127.0.0.1:5173) unchanged.
+ */
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+const hostnameOf = (host: string): string =>
+  (host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0]).toLowerCase();
+function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const u = new URL(origin);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && LOOPBACK.has(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function statusOf(err: unknown): number {
   if (err instanceof ValidationError) return 400;
   if (err instanceof NotFoundError) return 404;
@@ -36,6 +54,15 @@ function statusOf(err: unknown): number {
 
 export function buildApp(engine: Engine, opts: { staticDir?: string } = {}): FastifyInstance {
   const app = Fastify({ bodyLimit: BODY_LIMIT, ajv: { customOptions: { coerceTypes: false } } });
+  // Only JSON bodies: a cross-site form can send text/plain without a CORS preflight.
+  app.removeContentTypeParser('text/plain');
+
+  app.addHook('onRequest', async (req, reply) => {
+    const { host, origin } = req.headers;
+    if (!host || !LOOPBACK.has(hostnameOf(host)) || (origin !== undefined && !isLoopbackOrigin(origin))) {
+      return reply.code(403).send({ error: 'Only requests from this machine are allowed' });
+    }
+  });
 
   app.setErrorHandler((err, _req, reply) => {
     const status = statusOf(err);

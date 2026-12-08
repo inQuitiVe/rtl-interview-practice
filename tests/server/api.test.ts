@@ -75,6 +75,31 @@ describe('HTTP API', () => {
 
   it('binds to localhost', () => expect(HOST).toBe('127.0.0.1'));
 
+  it('refuses a request whose Host is not loopback (DNS rebinding)', async () => {
+    for (const host of ['evil.example', 'evil.example:5174', '127.0.0.1.evil.example']) {
+      expect((await app.inject({ url: '/api/problems', headers: { host } })).statusCode).toBe(403);
+    }
+    for (const host of ['127.0.0.1:5174', '127.0.0.1:5173', 'localhost:5174', '[::1]:5174']) {
+      expect((await app.inject({ url: '/api/problems', headers: { host } })).statusCode).toBe(200);
+    }
+  });
+
+  it('refuses a cross-site request by its Origin and starts nothing', async () => {
+    for (const origin of ['http://evil.example', 'null', 'http://127.0.0.1.evil.example']) {
+      const res = await app.inject({ method: 'POST', url: '/api/sessions', headers: { origin }, payload: { problemId: 'mini' } });
+      expect(res.statusCode).toBe(403);
+    }
+    expect(engine.listSessions()).toEqual([]);
+    const ok = await app.inject({ method: 'POST', url: '/api/sessions', headers: { origin: 'http://127.0.0.1:5173' }, payload: { problemId: 'mini' } });
+    expect(ok.statusCode).toBe(200);
+  });
+
+  it('rejects a text/plain body (a form-style cross-site POST)', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/sessions', headers: { 'content-type': 'text/plain' }, payload: JSON.stringify({ problemId: 'mini' }) });
+    expect(res.statusCode).toBe(415);
+    expect(engine.listSessions()).toEqual([]);
+  });
+
   it('rejects malformed bodies', async () => {
     expect((await post('/api/sessions', {})).statusCode).toBe(400);
     expect((await post('/api/sessions/s1/rtl', { code: 5 })).statusCode).toBe(400);
