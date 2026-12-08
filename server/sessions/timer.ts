@@ -1,4 +1,5 @@
 import type { PhaseKey, PhaseTime, TimerEvent } from '../../shared/types.ts';
+import type { AwayInterval } from './presence.ts';
 
 /**
  * Splits wall time into per-phase active time and AI wait (spec §5: the clock pauses while waiting
@@ -10,17 +11,22 @@ import type { PhaseKey, PhaseTime, TimerEvent } from '../../shared/types.ts';
 export function computeTimes(
   events: TimerEvent[],
   now: number,
+  away: AwayInterval[] = [],
 ): { byPhase: Partial<Record<PhaseKey, PhaseTime>>; totalActiveMs: number; aiOpen: boolean } {
   const byPhase: Partial<Record<PhaseKey, PhaseTime>> = {};
   let phase: PhaseKey | undefined;
   let cursor = 0;
   let aiOpen = false;
 
+  const awayWithin = (from: number, to: number) =>
+    away.reduce((sum, a) => sum + Math.max(0, Math.min(a.to, to) - Math.max(a.from, from)), 0);
+
   const advanceTo = (until: number) => {
     if (phase !== undefined && phase !== 'done' && until > cursor) {
       const t = (byPhase[phase] ??= { activeMs: 0, aiWaitMs: 0 });
-      if (aiOpen) t.aiWaitMs += until - cursor;
-      else t.activeMs += until - cursor;
+      const counted = until - cursor - awayWithin(cursor, until);
+      if (aiOpen) t.aiWaitMs += counted;
+      else t.activeMs += counted;
     }
     cursor = Math.max(cursor, until);
   };

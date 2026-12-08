@@ -17,7 +17,7 @@ function doneView(o: { completedWithHints: boolean; appealed: boolean; overtime:
     problem: { meta: { id: 'mini', title: 'Mini FIFO', difficulty: 'easy', tags: [], companies: [], suggestedMinutes: 30, topModule: 'm' }, statement: '', followupCount: 2 },
     times: {
       byPhase: { whiteboard: { activeMs: 300_000, aiWaitMs: 40_000 }, rtl: { activeMs: 900_000, aiWaitMs: 0 } },
-      totalActiveMs: 1_900_000, overtime: o.overtime, currentPhaseStartedAt: 0, aiWaitMsInCurrentPhase: 0, pausedForAi: false,
+      totalActiveMs: 1_900_000, overtime: o.overtime, currentPhaseStartedAt: 0, aiWaitMsInCurrentPhase: 0, pausedForAi: false, computedAt: 0,
     },
     scores: { whiteboard: 4, rtl: 3, review: 4, followups: [4, 3] },
   };

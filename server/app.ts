@@ -86,6 +86,7 @@ export function buildApp(engine: Engine, opts: { staticDir?: string } = {}): Fas
     { schema: body({ pngBase64: str, scene: {}, ports: str, tradeoffs: str }, ['pngBase64', 'ports', 'tradeoffs']) },
     async (req) => engine.submitWhiteboard(req.params.id, req.body),
   );
+  app.post<IdParams>('/api/sessions/:id/heartbeat', async (req) => engine.heartbeat(req.params.id));
   app.post<IdParams>('/api/sessions/:id/appeal', async (req) => engine.appeal(req.params.id));
   app.post<IdParams & { Body: { code: string } }>('/api/sessions/:id/rtl', { schema: body({ code: str }, ['code']) }, async (req) =>
     engine.submitRtl(req.params.id, req.body.code),

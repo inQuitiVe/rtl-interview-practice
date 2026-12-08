@@ -65,6 +65,13 @@ describe('HTTP API', () => {
     expect(res.json().error).toBe('x');
   });
 
+  it('POST /api/sessions/:id/heartbeat answers { away: false } for an open session', async () => {
+    const { state } = await engine.start('mini');
+    const res = await app.inject({ method: 'POST', url: `/api/sessions/${state.id}/heartbeat` });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ away: false });
+  });
+
   it('a Claude failure reports its kind', async () => {
     vi.spyOn(engine, 'runReview').mockRejectedValueOnce(new ClaudeError('schema', 'bad answer'));
     const res = await post('/api/sessions/s1/review');

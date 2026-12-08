@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import type { Mock } from 'vitest';
@@ -24,6 +24,13 @@ let simulate: Mock<EngineDeps['simulate']>;
 let lint: Mock<EngineDeps['lint']>;
 const dirOf = (sid: string) => join(sessionsDir, sid);
 const passWhiteboard = () => eng.submitWhiteboard(id, wbInput);
+/** The page is open for `ms`: heartbeats every 30 s, as the session page sends them. */
+const openFor = (ms: number) => {
+  for (let left = ms; left > 0; left -= 30_000) {
+    clock += Math.min(30_000, left);
+    eng.heartbeat(id);
+  }
+};
 
 beforeEach(async () => {
   sessionsDir = mkdtempSync(join(tmpdir(), 'engine-sessions-'));
@@ -64,7 +71,7 @@ describe('engine', () => {
     });
     await expect(eng.submitWhiteboard(id, wbInput)).rejects.toMatchObject({ kind: 'timeout' });
     expect(eng.view(id).state.whiteboard.round).toBe(0);
-    clock += 600_000; // the error and Retry stay on screen for ten minutes
+    openFor(600_000); // the error and Retry stay on screen for ten minutes
     let v = eng.view(id);
     expect(v.times.pausedForAi).toBe(true);
     expect(v.times.byPhase.whiteboard).toEqual({ activeMs: 60_000, aiWaitMs: 630_000 });
@@ -177,13 +184,60 @@ describe('engine', () => {
     });
     clock += 30_000;
     await passWhiteboard();
-    clock += 11 * 60_000; // past the 10-minute suggested time
+    openFor(11 * 60_000); // past the 10-minute suggested time
     const v = eng.view(id);
     expect(v.times.byPhase.whiteboard).toEqual({ activeMs: 30_000, aiWaitMs: 60_000 });
     expect(v.times.overtime).toBe(true);
     expect(eng.listSessions()[0]).toMatchObject({ id, problemId: 'mini', title: problem.meta.title, whiteboardRounds: 1, flags: ['overtime'] });
     expect(eng.listProblems()[0]).toMatchObject({ meta: { id: 'mini' }, attempts: 1, lastPracticedAt: expect.any(String) });
   });
+
+  it('time away from the page is cut from the clock', async () => {
+    openFor(60_000);
+    clock += 3_600_000; // the browser is closed for an hour
+    expect(eng.heartbeat(id)).toEqual({ away: true });
+    clock += 30_000;
+    expect(eng.view(id).times.byPhase.whiteboard).toEqual({ activeMs: 90_000, aiWaitMs: 0 });
+  });
+
+  it('every request for the session is a sign of life', async () => {
+    clock += 90_000;
+    eng.view(id);
+    clock += 90_000;
+    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(180_000);
+  });
+
+  it('an in-progress session nobody has open stops growing in the listings', async () => {
+    openFor(60_000);
+    clock += 3_600_000;
+    expect(eng.listSessions()[0].totalActiveMs).toBe(60_000);
+  });
+
+  it('a session from before this change starts tracking at its first sign of life', async () => {
+    rmSync(join(dirOf(id), 'presence.json'));
+    clock += 3_600_000;
+    expect(eng.heartbeat(id)).toEqual({ away: false });
+    expect(eng.view(id).times.byPhase.whiteboard!.activeMs).toBe(3_600_000);
+  });
+
+  it('a heartbeat is answered while another request for the session runs, and survives its save', async () => {
+    let answer!: () => void;
+    judge.whiteboard.mockImplementationOnce(
+      () => new Promise((r) => { answer = () => r({ missing: [], satisfied: ['A', 'B', 'P'], observations: '' }); }),
+    );
+    const pending = passWhiteboard();
+    for (let i = 0; i < 6; i++) { // a 3-minute AI call with the page open
+      clock += 30_000;
+      expect(eng.heartbeat(id)).toEqual({ away: false });
+    }
+    answer();
+    await pending;
+    clock += 30_000;
+    expect(eng.heartbeat(id)).toEqual({ away: false });
+    expect(eng.view(id).times.byPhase.whiteboard).toEqual({ activeMs: 0, aiWaitMs: 180_000 });
+  });
+
+  it('a heartbeat for an unknown session is NotFoundError', () => expect(() => eng.heartbeat('nope')).toThrow(NotFoundError));
 
   it('unknown ids are NotFoundError', async () => {
     expect(() => eng.view('nope')).toThrow(NotFoundError);

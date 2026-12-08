@@ -44,6 +44,8 @@ export interface SessionView {
     currentPhaseStartedAt: number; aiWaitMsInCurrentPhase: number;
     /** An AI call is running, or the last one failed and no retry has succeeded yet: the clock is paused. */
     pausedForAi: boolean;
+    /** The server clock when these times were computed; the page runs its live clock from it. */
+    computedAt: number;
   };
   scores: PhaseScores;
 }

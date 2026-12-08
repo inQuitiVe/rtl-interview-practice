@@ -50,4 +50,17 @@ describe('computeTimes', () => {
     expect(computeTimes(started, 5_000).aiOpen).toBe(true);
     expect(computeTimes([...started, { at: 2_000, type: 'ai_end', phase: 'review' }], 5_000).aiOpen).toBe(false);
   });
+
+  it('away time counts as neither active time nor AI wait', () => {
+    const ev: TimerEvent[] = [{ at: 0, type: 'phase_start', phase: 'whiteboard' }, { at: 100, type: 'ai_start', phase: 'whiteboard' }];
+    expect(computeTimes(ev, 1_000, [{ from: 400, to: 900 }]).byPhase.whiteboard).toEqual({ activeMs: 100, aiWaitMs: 400 });
+  });
+
+  it('an away interval across a phase change is cut from both phases', () => {
+    const ev: TimerEvent[] = [{ at: 0, type: 'phase_start', phase: 'whiteboard' }, { at: 1_000, type: 'phase_start', phase: 'rtl' }];
+    expect(computeTimes(ev, 3_000, [{ from: 600, to: 1_500 }]).byPhase).toEqual({
+      whiteboard: { activeMs: 600, aiWaitMs: 0 },
+      rtl: { activeMs: 1_500, aiWaitMs: 0 },
+    });
+  });
 });

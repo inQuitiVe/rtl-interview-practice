@@ -9,7 +9,8 @@ import { extractSceneText } from '../judge/sceneText.ts';
 import type { SimOptions } from '../sim/verilator.ts';
 import { applyGateResult } from './gate.ts';
 import { scorePhases } from './scoring.ts';
-import { createSessionDir, listStateDirs, listStates, loadState, saveState } from './store.ts';
+import { clockEnd, loadPresence, markSeen } from './presence.ts';
+import { createSessionDir, listStateDirs, loadState, saveState } from './store.ts';
 import { computeTimes } from './timer.ts';
 
 export class PhaseError extends Error { name = 'PhaseError'; }
@@ -29,6 +30,8 @@ export interface EngineDeps {
 export interface Engine {
   start(problemId: string): Promise<SessionView>;
   view(id: string): SessionView;
+  /** A sign of life from the open session page; `away` says whether it closed an away interval. Not locked: answered during an AI call. */
+  heartbeat(id: string): { away: boolean };
   submitWhiteboard(id: string, i: { pngBase64: string; scene: unknown; ports: string; tradeoffs: string }): Promise<SessionView>;
   appeal(id: string): Promise<SessionView>;
   submitRtl(id: string, code: string): Promise<{ view: SessionView; sim: SimResult }>;
@@ -73,8 +76,14 @@ export function createEngine(d: EngineDeps): Engine {
     if (!SESSION_ID.test(id) || !existsSync(join(dir, 'state.json'))) throw new NotFoundError(`Unknown session "${id}"`);
     return dir;
   };
-  const load = (id: string) => {
+  /** dirOf plus a sign of life: every request for a session counts as one. */
+  const seen = (id: string): string => {
     const dir = dirOf(id);
+    markSeen(dir, d.now());
+    return dir;
+  };
+  const load = (id: string) => {
+    const dir = seen(id);
     const state = loadState(dir);
     return { dir, state, problem: problemOf(state.problemId) };
   };
@@ -153,7 +162,7 @@ export function createEngine(d: EngineDeps): Engine {
       if (f.type === 'code') currentFollowup.starterCode = starterCode(dir, raw, current);
     }
     const now = d.now();
-    const t = computeTimes(raw.events, now);
+    const t = computeTimes(raw.events, now, loadPresence(dir).away);
     const phaseStarts = raw.events.filter((e) => e.type === 'phase_start');
     return {
       state,
@@ -166,10 +175,17 @@ export function createEngine(d: EngineDeps): Engine {
         currentPhaseStartedAt: phaseStarts.at(-1)?.at ?? now,
         aiWaitMsInCurrentPhase: t.byPhase[raw.phase]?.aiWaitMs ?? 0,
         pausedForAi: t.aiOpen,
+        computedAt: now,
       },
       scores: scorePhases(raw, problem.rubric),
     };
   }
+
+  /** Times for the listings: the clock stops at the last sign of life of a session nobody has open. */
+  const timesOf = (name: string, st: SessionState, now: number) => {
+    const p = loadPresence(join(s.sessionsDir, name));
+    return computeTimes(st.events, clockEnd(p, now), p.away);
+  };
 
   const view = (id: string): SessionView => {
     const { dir, state, problem } = load(id);
@@ -192,10 +208,13 @@ export function createEngine(d: EngineDeps): Engine {
         followups: problem.followups.map((f) => ({ id: f.id, type: f.type, attempts: 0, passed: false })),
       };
       saveState(dir, state);
+      markSeen(dir, at);
       return buildView(dir, state, problem);
     },
 
     view,
+
+    heartbeat: (id) => markSeen(dirOf(id), d.now()),
 
     submitWhiteboard(id, i) {
       return locked(id, async () => {
@@ -301,7 +320,7 @@ export function createEngine(d: EngineDeps): Engine {
     },
 
     latestWhiteboard(id) {
-      const dir = dirOf(id);
+      const dir = seen(id);
       const round = latestRound(dir);
       if (round === undefined) return null;
       const fields = JSON.parse(readFileSync(join(dir, `whiteboard-r${round}.fields.json`), 'utf8')) as { ports: string; tradeoffs: string };
@@ -312,19 +331,19 @@ export function createEngine(d: EngineDeps): Engine {
 
     listProblems() {
       const now = d.now();
-      const states = listStates(s.sessionsDir);
+      const states = listStateDirs(s.sessionsDir);
       return d.problems.map((p) => {
-        const mine = states.filter((st) => st.problemId === p.meta.id);
-        const doneTimes = mine.filter((st) => st.phase === 'done').map((st) => computeTimes(st.events, now).totalActiveMs);
+        const mine = states.filter((f) => f.state.problemId === p.meta.id);
+        const doneTimes = mine.filter((f) => f.state.phase === 'done').map((f) => timesOf(f.name, f.state, now).totalActiveMs);
         const summary: ProblemSummary = { meta: p.meta, attempts: mine.length };
-        if (mine.length) summary.lastPracticedAt = mine[0].createdAt;
+        if (mine.length) summary.lastPracticedAt = mine[0].state.createdAt;
         if (doneTimes.length) summary.bestTotalMs = Math.min(...doneTimes);
         return summary;
       });
     },
 
     sessionFile(id, rel) {
-      const dir = resolve(dirOf(id)); // absolute, so the containment check below holds for a relative sessionsDir
+      const dir = resolve(seen(id)); // absolute, so the containment check below holds for a relative sessionsDir
       const path = resolve(dir, rel);
       if (!path.startsWith(dir + sep) || !existsSync(path)) throw new NotFoundError(`No file "${rel}" in session "${id}"`);
       return path;
@@ -349,9 +368,9 @@ export function createEngine(d: EngineDeps): Engine {
 
     listSessions() {
       const now = d.now();
-      return listStates(s.sessionsDir).map((st) => {
+      return listStateDirs(s.sessionsDir).map(({ name, state: st }) => {
         const p = d.problems.find((x) => x.meta.id === st.problemId);
-        const totalActiveMs = computeTimes(st.events, now).totalActiveMs;
+        const totalActiveMs = timesOf(name, st, now).totalActiveMs;
         const flags: string[] = [];
         if (st.whiteboard.completedWithHints) flags.push('completed-with-hints');
         if (st.whiteboard.appealed) flags.push('appealed');
