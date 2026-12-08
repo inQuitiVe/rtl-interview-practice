@@ -72,3 +72,13 @@ label.block textarea { width: 100%; resize: vertical; color: var(--text); }
 .hints h4 { margin: 0.4rem 0; font-size: 0.9rem; }
 .results { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 1rem; }
 .results ul { padding-left: 1.2rem; }
+.prose { white-space: pre-wrap; }
+.prompt { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.2rem 1rem; }
+ul.lint { padding-left: 1.2rem; }
+.badge.flag { background: #fbefd8; color: var(--warn); margin-right: 0.3rem; }
+.flags { display: flex; gap: 0.4rem; }
+.summary section { margin-top: 1.2rem; }
+.summary h3 { font-size: 0.95rem; margin: 0.8rem 0 0.4rem; }
+.summary-total { font-size: 1.05rem; }
+.history-group { margin-bottom: 1.6rem; }
+tr.best td { background: #eef8f0; }

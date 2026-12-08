@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { FollowupPhase, FollowupResult, type FollowupAck } from '../components/FollowupPhase.tsx';
 import { HintPanel } from '../components/HintPanel.tsx';
 import { PhaseTimer } from '../components/PhaseTimer.tsx';
+import { ReviewPhase, ReviewResult } from '../components/ReviewPhase.tsx';
 import { RtlPhase } from '../components/RtlPhase.tsx';
 import { WhiteboardPhase } from '../components/WhiteboardPhase.tsx';
 import { Markdown } from '../lib/markdown.tsx';
@@ -15,17 +17,20 @@ export function SessionPage() {
   const [error, setError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [lastSim, setLastSim] = useState<SimResult | null>(null);
+  // A result the server has already moved past (review, finished follow-up), kept on screen until "Continue".
+  const [ack, setAck] = useState<{ kind: 'review' } | FollowupAck | null>(null);
 
   useEffect(() => {
     setView(null);
     setError(null);
+    setAck(null);
     api.getSession(id).then(setView, (e: Error) => setError(e.message));
   }, [id]);
 
   const phase = view?.state.phase;
   useEffect(() => {
-    if (phase === 'done') navigate(`/session/${encodeURIComponent(id)}/summary`, { replace: true });
-  }, [phase, id, navigate]);
+    if (phase === 'done' && !ack) navigate(`/session/${encodeURIComponent(id)}/summary`, { replace: true });
+  }, [phase, ack, id, navigate]);
 
   if (error) return <p className="error">{error}</p>;
   if (!view) return <p>Loading…</p>;
@@ -34,8 +39,16 @@ export function SessionPage() {
   // Statements open with their own "# Title"; the page header already shows it.
   const statement = view.problem.statement.replace(/^#\s+(.*)\n/, (line, title: string) => (title.trim() === meta.title ? '' : line));
   const wb = view.state.whiteboard;
+  const finish = (v: SessionView, a: { kind: 'review' } | FollowupAck) => {
+    setView(v);
+    setAck(a);
+  };
   let body;
-  if (phase === 'whiteboard') {
+  if (ack?.kind === 'review') {
+    body = <ReviewResult view={view} onContinue={() => setAck(null)} />;
+  } else if (ack?.kind === 'followup') {
+    body = <FollowupResult view={view} ack={ack} onContinue={() => setAck(null)} />;
+  } else if (phase === 'whiteboard') {
     body = <WhiteboardPhase key={id} view={view} onView={setView} setWaiting={setWaiting} />;
   } else if (phase === 'rtl') {
     body = (
@@ -44,10 +57,12 @@ export function SessionPage() {
         <RtlPhase key={id} view={view} onView={setView} lastSim={lastSim} onSim={setLastSim} />
       </>
     );
-  } else if (phase === 'done') {
-    body = null;
+  } else if (phase === 'review') {
+    body = <ReviewPhase view={view} onReviewed={(v) => finish(v, { kind: 'review' })} onView={setView} setWaiting={setWaiting} lastSim={lastSim} />;
+  } else if (phase?.startsWith('followup-') && view.currentFollowup) {
+    body = <FollowupPhase key={phase} view={view} onView={setView} onFinished={finish} setWaiting={setWaiting} />;
   } else {
-    body = <p>Not built yet.</p>;
+    body = null; // 'done': the effect above opens the summary
   }
 
   return (
