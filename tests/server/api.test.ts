@@ -71,6 +71,14 @@ describe('HTTP API', () => {
     expect(res.json()).toEqual({ error: 'bad answer', kind: 'schema' });
   });
 
+  it('DELETE /api/problems/:id/sessions returns the count; an unknown problem is 404', async () => {
+    await post('/api/sessions', { problemId: 'mini' });
+    const res = await app.inject({ method: 'DELETE', url: '/api/problems/mini/sessions' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ deleted: 1 });
+    expect((await app.inject({ method: 'DELETE', url: '/api/problems/nope/sessions' })).statusCode).toBe(404);
+  });
+
   it('rejects path tricks in file names', async () => expect((await app.inject('/api/sessions/s1/files/..%2Fstate.json')).statusCode).toBe(400));
 
   it('binds to localhost', () => expect(HOST).toBe('127.0.0.1'));

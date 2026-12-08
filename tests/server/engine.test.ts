@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import type { Mock } from 'vitest';
@@ -189,5 +189,41 @@ describe('engine', () => {
     expect(() => eng.view('nope')).toThrow(NotFoundError);
     expect(() => eng.view('../etc')).toThrow(NotFoundError);
     await expect(eng.start('no-such-problem')).rejects.toBeInstanceOf(NotFoundError);
+  });
+  it("deleting a problem's records moves its sessions to _deleted and resets its summary", async () => {
+    const second = (await eng.start('mini')).state.id;
+    expect(eng.deleteProblemSessions('mini')).toEqual({ deleted: 2 });
+    expect(existsSync(dirOf(id))).toBe(false);
+    expect(existsSync(join(sessionsDir, '_deleted', id, 'state.json'))).toBe(true);
+    expect(existsSync(join(sessionsDir, '_deleted', second, 'state.json'))).toBe(true);
+    expect(eng.listSessions()).toEqual([]);
+    expect(eng.listProblems()).toEqual([{ meta: problem.meta, attempts: 0 }]);
+    expect(eng.deleteProblemSessions('mini')).toEqual({ deleted: 0 });
+  });
+
+  it("leaves other problems' sessions alone", async () => {
+    const otherId = '2026-12-07T090000_other';
+    mkdirSync(dirOf(otherId));
+    const state = JSON.parse(readFileSync(join(dirOf(id), 'state.json'), 'utf8'));
+    writeFileSync(join(dirOf(otherId), 'state.json'), JSON.stringify({ ...state, id: otherId, problemId: 'other' }));
+    eng.deleteProblemSessions('mini');
+    expect(eng.listSessions().map((s) => s.id)).toEqual([otherId]);
+  });
+
+  it('adds a suffix when the name is already taken in _deleted', () => {
+    mkdirSync(join(sessionsDir, '_deleted', id), { recursive: true });
+    eng.deleteProblemSessions('mini');
+    expect(existsSync(join(sessionsDir, '_deleted', `${id}-2`, 'state.json'))).toBe(true);
+  });
+
+  it('refuses while a request for one of its sessions is in flight, and moves nothing', async () => {
+    const first = eng.submitWhiteboard(id, wbInput);
+    expect(() => eng.deleteProblemSessions('mini')).toThrow(BusyError);
+    await first;
+    expect(existsSync(dirOf(id))).toBe(true);
+  });
+
+  it('deleting records of an unknown problem is NotFoundError', () => {
+    expect(() => eng.deleteProblemSessions('nope')).toThrow(NotFoundError);
   });
 });

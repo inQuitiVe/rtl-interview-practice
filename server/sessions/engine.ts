@@ -37,6 +37,12 @@ export interface Engine {
   latestWhiteboard(id: string): { scene: unknown; ports: string; tradeoffs: string } | null;
   listProblems(): ProblemSummary[];
   listSessions(): SessionSummary[];
+  /**
+   * Moves every session of one problem into <sessionsDir>/_deleted/ (moved, never erased), which resets
+   * its best time, attempts and last-practiced date. BusyError, moving nothing, if a request for one of
+   * them is in flight; NotFoundError for an unknown problem.
+   */
+  deleteProblemSessions(problemId: string): { deleted: number };
   /** Absolute path of a file inside the session folder (rel may be "name" or "followup-NN/name"); NotFoundError if absent. */
   sessionFile(id: string, rel: string): string;
 }
@@ -322,6 +328,21 @@ export function createEngine(d: EngineDeps): Engine {
       const path = resolve(dir, rel);
       if (!path.startsWith(dir + sep) || !existsSync(path)) throw new NotFoundError(`No file "${rel}" in session "${id}"`);
       return path;
+    },
+
+    // Synchronous on purpose: no other request can start between the busy check and the moves.
+    deleteProblemSessions(problemId) {
+      problemOf(problemId);
+      const mine = listStates(s.sessionsDir).filter((st) => st.problemId === problemId);
+      if (mine.some((st) => inFlight.has(st.id))) throw new BusyError('A request for one of these sessions is still running');
+      const trash = join(s.sessionsDir, '_deleted');
+      if (mine.length) mkdirSync(trash, { recursive: true });
+      for (const st of mine) {
+        let name = st.id;
+        for (let n = 2; existsSync(join(trash, name)); n++) name = `${st.id}-${n}`;
+        renameSync(join(s.sessionsDir, st.id), join(trash, name));
+      }
+      return { deleted: mine.length };
     },
 
     listSessions() {
