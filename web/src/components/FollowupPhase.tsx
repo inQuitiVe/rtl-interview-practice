@@ -48,6 +48,20 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
     }
   }
 
+  async function giveUp() {
+    if (!window.confirm('Give up on this follow-up? It is recorded as not passed and the session moves on.')) return;
+    setPending(true);
+    setError(null);
+    try {
+      onView(await api.giveUp(id));
+    } catch (e) {
+      setError({ message: (e as Error).message, retry: false });
+      if (e instanceof ApiError && e.status === 409) await api.getSession(id).then(onView, () => {});
+    } finally {
+      setPending(false);
+    }
+  }
+
   const fs = view.state.followups[cf.index];
   return (
     <div className="phase">
@@ -80,6 +94,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
           </label>
           <div className="actions">
             <button onClick={submit} disabled={pending || !code.trim()}>{pending ? 'Running…' : 'Run testbench'}</button>
+            <button className="secondary" onClick={giveUp} disabled={pending}>Give up</button>
             <span className="muted">Runs so far: {fs?.attempts ?? 0}</span>
             {error && <span className="error">{error.message}</span>}
           </div>

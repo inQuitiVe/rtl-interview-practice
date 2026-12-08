@@ -1,8 +1,8 @@
 import type { PhaseKey, SessionSummary } from '../../shared/types.ts';
-import { groupSessionsByProblem } from '../../web/src/lib/history.ts';
+import { flagLabel, groupSessionsByProblem } from '../../web/src/lib/history.ts';
 
-const S = (problemId: string, createdAt: string, totalActiveMs: number, phase: PhaseKey): SessionSummary => ({
-  id: `${createdAt}_${problemId}`, problemId, title: problemId.toUpperCase(), createdAt, phase, totalActiveMs, whiteboardRounds: 1, rtlAttempts: 1, flags: [],
+const S = (problemId: string, createdAt: string, totalActiveMs: number, phase: PhaseKey, flags: string[] = []): SessionSummary => ({
+  id: `${createdAt}_${problemId}`, problemId, title: problemId.toUpperCase(), createdAt, phase, totalActiveMs, whiteboardRounds: 1, rtlAttempts: 1, flags,
 });
 
 describe('groupSessionsByProblem', () => {
@@ -18,5 +18,15 @@ describe('groupSessionsByProblem', () => {
     expect(g.map((x) => x.problemId)).toEqual(['b', 'a']);
     expect(g[0].title).toBe('B');
     expect(g[0].bestTotalMs).toBeUndefined();
+  });
+
+  it('a session with a gave-up phase is not a best time', () => {
+    const g = groupSessionsByProblem([S('a', '2026-12-01', 100_000, 'done', ['gave-up-rtl']), S('a', '2026-12-02', 300_000, 'done')]);
+    expect(g[0].bestTotalMs).toBe(300_000);
+  });
+
+  it('labels gave-up flags', () => {
+    expect(flagLabel('gave-up-rtl')).toBe('Gave up (RTL)');
+    expect(flagLabel('gave-up-followup-2')).toBe('Gave up (Follow-up 2)');
   });
 });

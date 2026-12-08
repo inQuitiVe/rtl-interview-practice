@@ -24,10 +24,10 @@ export interface WhiteboardState {
   round: number; passed: boolean; completedWithHints: boolean; appealed: boolean;
   visibleHints: { pointId: string; text: string }[]; revealedPoints: string[]; missingPlus: string[]; observations: string[];
 }
-export interface RtlState { attempts: number; passed: boolean; lastPassingFile?: string; lintWarnings: string[] }
+export interface RtlState { attempts: number; passed: boolean; lastPassingFile?: string; lintWarnings: string[]; gaveUp?: boolean }
 export interface FollowupState {
   id: string; type: 'code' | 'discussion'; attempts: number; passed: boolean; score?: number;
-  feedback?: string; referencePoints?: string[]; notes?: string; lastPassingFile?: string;
+  feedback?: string; referencePoints?: string[]; notes?: string; lastPassingFile?: string; gaveUp?: boolean;
 }
 export interface SessionState {
   id: string; problemId: string; createdAt: string; phase: PhaseKey; events: TimerEvent[];

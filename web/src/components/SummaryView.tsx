@@ -1,22 +1,27 @@
 import type { PhaseKey, SessionView } from '../../../shared/types.ts';
+import { flagLabel } from '../lib/history.ts';
 import { formatElapsed } from '../lib/timer.ts';
 import { LintWarnings } from './LintWarnings.tsx';
 
-const scoreText = (s?: number) => (s === undefined ? '—' : `${s}/5`);
+const scoreText = (s?: number, gaveUp?: boolean) => (gaveUp ? 'Gave up' : s === undefined ? '—' : `${s}/5`);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function SummaryView({ view }: { view: SessionView }) {
   const { state, times, scores, problem } = view;
   const wb = state.whiteboard;
-  const flags = [wb.completedWithHints && 'Completed with hints', wb.appealed && 'Appealed', times.overtime && 'Overtime'].filter((f): f is string => !!f);
-  const rows: { label: string; phase: PhaseKey; score?: number; detail: string }[] = [
+  const flags = [wb.completedWithHints && 'Completed with hints', wb.appealed && 'Appealed', times.overtime && 'Overtime',
+    state.rtl.gaveUp && flagLabel('gave-up-rtl'),
+    ...state.followups.flatMap((f, i) => (f.gaveUp ? [flagLabel(`gave-up-followup-${i + 1}`)] : [])),
+  ].filter((f): f is string => !!f);
+  const rows: { label: string; phase: PhaseKey; score?: number; gaveUp?: boolean; detail: string }[] = [
     { label: 'Whiteboard', phase: 'whiteboard', score: scores.whiteboard, detail: plural(wb.round, 'round') },
-    { label: 'RTL', phase: 'rtl', score: scores.rtl, detail: plural(state.rtl.attempts, 'testbench run') },
-    { label: 'Code review', phase: 'review', score: scores.review, detail: '' },
+    { label: 'RTL', phase: 'rtl', score: scores.rtl, gaveUp: state.rtl.gaveUp, detail: plural(state.rtl.attempts, 'testbench run') },
+    { label: 'Code review', phase: 'review', score: scores.review, detail: state.rtl.gaveUp ? 'Skipped' : '' },
     ...state.followups.map((f, i) => ({
       label: `Follow-up ${i + 1}`,
       phase: `followup-${i}` as PhaseKey,
       score: scores.followups[i],
+      gaveUp: f.gaveUp,
       detail: f.type === 'code' ? `code · ${plural(f.attempts, 'testbench run')}` : 'discussion',
     })),
   ];
@@ -51,7 +56,7 @@ export function SummaryView({ view }: { view: SessionView }) {
                 <td>{r.label}</td>
                 <td>{t ? formatElapsed(t.activeMs) : '—'}</td>
                 <td>{t ? formatElapsed(t.aiWaitMs) : '—'}</td>
-                <td>{scoreText(r.score)}</td>
+                <td>{scoreText(r.score, r.gaveUp)}</td>
                 <td className="muted">{r.detail}</td>
               </tr>
             );
@@ -99,7 +104,7 @@ export function SummaryView({ view }: { view: SessionView }) {
             <p className="prose">{state.review.comments}</p>
           </>
         ) : (
-          <p className="muted">Not reviewed.</p>
+          <p className="muted">{state.rtl.gaveUp ? 'Skipped.' : 'Not reviewed.'}</p>
         )}
       </section>
 
@@ -110,7 +115,7 @@ export function SummaryView({ view }: { view: SessionView }) {
           </h2>
           {f.type === 'code' ? (
             <>
-              <p>{f.passed ? `Passed after ${plural(f.attempts, 'testbench run')}.` : `Not passed (${plural(f.attempts, 'testbench run')}).`}</p>
+              <p>{f.gaveUp ? `Gave up (${plural(f.attempts, 'testbench run')}).` : f.passed ? `Passed after ${plural(f.attempts, 'testbench run')}.` : `Not passed (${plural(f.attempts, 'testbench run')}).`}</p>
               {f.notes?.trim() && (
                 <>
                   <h3>Design notes</h3>

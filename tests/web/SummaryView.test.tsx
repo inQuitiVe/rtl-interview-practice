@@ -38,4 +38,17 @@ describe('SummaryView', () => {
     expect(screen.queryByText('Overtime')).toBeNull();
     ['Clean pointer logic.', 'Covered the wrap.', 'Compare against DEPTH-1 explicitly.', 'Gray pointers.', '%Warning-WIDTH: x'].forEach((t) => expect(screen.getByText(t)).toBeTruthy());
   });
+
+  it('shows Gave up for given-up phases, a skipped code review and the gave-up flags', () => {
+    const v = doneView({ completedWithHints: false, appealed: false, overtime: false, observations: [] });
+    v.state.rtl = { ...v.state.rtl, passed: false, gaveUp: true };
+    v.state.review = undefined;
+    v.state.followups[0] = { ...v.state.followups[0], passed: false, gaveUp: true };
+    v.scores = { whiteboard: 4, followups: [undefined, 3] };
+    render(<SummaryView view={v} />);
+    expect(screen.getByRole('row', { name: /^RTL/ }).textContent).toContain('Gave up');
+    expect(screen.getByRole('row', { name: /^Follow-up 1/ }).textContent).toContain('Gave up');
+    expect(screen.getByRole('row', { name: /Code review/ }).textContent).toContain('Skipped');
+    ['Gave up (RTL)', 'Gave up (Follow-up 1)'].forEach((t) => expect(screen.getByText(t)).toBeTruthy());
+  });
 });

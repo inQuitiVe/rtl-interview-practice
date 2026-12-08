@@ -65,6 +65,11 @@ describe('HTTP API', () => {
     expect(res.json().error).toBe('x');
   });
 
+  it('POST /api/sessions/:id/give-up on a session still on the whiteboard is 409', async () => {
+    const { state } = await engine.start('mini');
+    expect((await post(`/api/sessions/${state.id}/give-up`)).statusCode).toBe(409);
+  });
+
   it('POST /api/sessions/:id/heartbeat answers { away: false } for an open session', async () => {
     const { state } = await engine.start('mini');
     const res = await app.inject({ method: 'POST', url: `/api/sessions/${state.id}/heartbeat` });

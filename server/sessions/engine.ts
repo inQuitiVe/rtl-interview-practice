@@ -36,6 +36,8 @@ export interface Engine {
   appeal(id: string): Promise<SessionView>;
   submitRtl(id: string, code: string): Promise<{ view: SessionView; sim: SimResult }>;
   runReview(id: string): Promise<SessionView>;
+  /** Gives up on the RTL phase or a code follow-up: recorded as not passed, the session moves on. PhaseError elsewhere. */
+  giveUp(id: string): Promise<SessionView>;
   submitFollowup(id: string, index: number, i: { code?: string; answer?: string; notes?: string }): Promise<{ view: SessionView; sim?: SimResult }>;
   latestWhiteboard(id: string): { scene: unknown; ports: string; tradeoffs: string } | null;
   listProblems(): ProblemSummary[];
@@ -52,6 +54,7 @@ export interface Engine {
 
 const SESSION_ID = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}(-[0-9]+)?_[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const followupIndexOf = (phase: PhaseKey): number | undefined => (phase.startsWith('followup-') ? Number(phase.slice('followup-'.length)) : undefined);
+const gaveUpAny = (st: SessionState): boolean => !!st.rtl.gaveUp || st.followups.some((f) => f.gaveUp);
 const blank = (s: string | undefined) => !s || s.trim() === '';
 
 function latestRound(dir: string): number | undefined {
@@ -136,12 +139,21 @@ export function createEngine(d: EngineDeps): Engine {
     return { sim, rtlRel: rel(`rtl-attempt-${attempt}.sv`) };
   }
 
+  /** A finished code phase's file: its passing one, or the last attempt of a phase the user gave up on (none if it had no attempts). */
+  function carriedFile(p: { lastPassingFile?: string; gaveUp?: boolean; attempts: number }, subdir: string): string | undefined {
+    if (p.lastPassingFile) return p.lastPassingFile;
+    if (p.gaveUp && p.attempts > 0) return `${subdir ? `${subdir}/` : ''}rtl-attempt-${p.attempts}.sv`;
+    return undefined;
+  }
+
   function starterCode(dir: string, state: SessionState, index: number): string | undefined {
     for (let j = index - 1; j >= 0; j--) {
       const f = state.followups[j];
-      if (f.type === 'code' && f.lastPassingFile) return readFileSync(join(dir, f.lastPassingFile), 'utf8');
+      const file = f.type === 'code' ? carriedFile(f, followupDirName(j)) : undefined;
+      if (file) return readFileSync(join(dir, file), 'utf8');
     }
-    return state.rtl.lastPassingFile ? readFileSync(join(dir, state.rtl.lastPassingFile), 'utf8') : undefined;
+    const file = carriedFile(state.rtl, '');
+    return file ? readFileSync(join(dir, file), 'utf8') : undefined;
   }
 
   function buildView(dir: string, raw: SessionState, problem: Problem): SessionView {
@@ -316,6 +328,24 @@ export function createEngine(d: EngineDeps): Engine {
       });
     },
 
+    giveUp(id) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        const index = followupIndexOf(state.phase);
+        if (state.phase === 'rtl') {
+          state.rtl.gaveUp = true;
+          setPhase(state, problem.followups.length > 0 ? 'followup-0' : 'done');
+        } else if (index !== undefined && problem.followups[index].type === 'code') {
+          state.followups[index].gaveUp = true;
+          setPhase(state, nextAfterFollowup(problem, index));
+        } else {
+          throw new PhaseError('Giving up is only possible in the RTL phase or a code follow-up');
+        }
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
     latestWhiteboard(id) {
       const dir = seen(id);
       const round = latestRound(dir);
@@ -331,7 +361,7 @@ export function createEngine(d: EngineDeps): Engine {
       const states = listStateDirs(s.sessionsDir);
       return d.problems.map((p) => {
         const mine = states.filter((f) => f.state.problemId === p.meta.id);
-        const doneTimes = mine.filter((f) => f.state.phase === 'done').map((f) => timesOf(f.name, f.state, now).totalActiveMs);
+        const doneTimes = mine.filter((f) => f.state.phase === 'done' && !gaveUpAny(f.state)).map((f) => timesOf(f.name, f.state, now).totalActiveMs);
         const summary: ProblemSummary = { meta: p.meta, attempts: mine.length };
         if (mine.length) summary.lastPracticedAt = mine[0].state.createdAt;
         if (doneTimes.length) summary.bestTotalMs = Math.min(...doneTimes);
@@ -371,6 +401,10 @@ export function createEngine(d: EngineDeps): Engine {
         const flags: string[] = [];
         if (st.whiteboard.completedWithHints) flags.push('completed-with-hints');
         if (st.whiteboard.appealed) flags.push('appealed');
+        if (st.rtl.gaveUp) flags.push('gave-up-rtl');
+        st.followups.forEach((f, i) => {
+          if (f.gaveUp) flags.push(`gave-up-followup-${i + 1}`);
+        });
         if (p && totalActiveMs > p.meta.suggestedMinutes * 60_000) flags.push('overtime');
         return {
           id: st.id, problemId: st.problemId, title: p?.meta.title ?? st.problemId, createdAt: st.createdAt, phase: st.phase,

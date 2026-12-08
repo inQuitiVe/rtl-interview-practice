@@ -13,6 +13,7 @@ import type { SimOptions } from '../../server/sim/verilator.ts';
 const problem = loadProblem('tests/fixtures/problems', 'mini');
 const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
 const wbInput = { pngBase64: PNG, scene: { elements: [{ id: 't', type: 'text', text: 'WB-NOTE' }] }, ports: 'PORTS', tradeoffs: 'TRADEOFFS' };
+const failSim = async (): Promise<SimResult> => ({ status: 'fail', tests: [{ name: 't', passed: false }], log: '' });
 const passSim = async (): Promise<SimResult> => ({ status: 'pass', tests: [{ name: 't', passed: true }], log: 'ok' });
 
 let eng: Engine;
@@ -287,5 +288,52 @@ describe('engine', () => {
 
   it('deleting records of an unknown problem is NotFoundError', () => {
     expect(() => eng.deleteProblemSessions('nope')).toThrow(NotFoundError);
+  });
+
+  it('giving up on RTL skips the code review and starts the code follow-up from the last attempt', async () => {
+    await passWhiteboard();
+    simulate.mockImplementationOnce(failSim);
+    await eng.submitRtl(id, 'BAD');
+    const v = await eng.giveUp(id);
+    expect(v.state.phase).toBe('followup-0');
+    expect(v.state.rtl).toMatchObject({ passed: false, gaveUp: true, attempts: 1 });
+    expect(v.currentFollowup).toMatchObject({ index: 0, starterCode: 'BAD' });
+    expect(v.scores.rtl).toBeUndefined();
+    expect(judge.codeReview).not.toHaveBeenCalled();
+    expect(eng.listSessions()[0].flags).toContain('gave-up-rtl');
+  });
+
+  it('giving up on RTL before any run leaves the follow-up without starter code', async () => {
+    await passWhiteboard();
+    expect((await eng.giveUp(id)).currentFollowup!.starterCode).toBeUndefined();
+  });
+
+  it('giving up on a code follow-up moves to the next follow-up', async () => {
+    await passWhiteboard();
+    await eng.submitRtl(id, 'GOOD');
+    await eng.runReview(id);
+    const v = await eng.giveUp(id);
+    expect(v.state.phase).toBe('followup-1');
+    expect(v.state.followups[0]).toMatchObject({ passed: false, gaveUp: true });
+    expect(eng.listSessions()[0].flags).toContain('gave-up-followup-1');
+  });
+
+  it('a finished session with a gave-up phase counts as an attempt but sets no best time', async () => {
+    await passWhiteboard();
+    await eng.giveUp(id); // RTL
+    await eng.giveUp(id); // code follow-up
+    await eng.submitFollowup(id, 1, { answer: 'a' });
+    expect(eng.view(id).state.phase).toBe('done');
+    const summary = eng.listProblems()[0];
+    expect(summary.attempts).toBe(1);
+    expect(summary.bestTotalMs).toBeUndefined();
+  });
+
+  it('giving up is refused on the whiteboard and on a discussion follow-up', async () => {
+    await expect(eng.giveUp(id)).rejects.toBeInstanceOf(PhaseError);
+    await passWhiteboard();
+    await eng.giveUp(id);
+    await eng.giveUp(id);
+    await expect(eng.giveUp(id)).rejects.toBeInstanceOf(PhaseError); // followup-1 is a discussion
   });
 });

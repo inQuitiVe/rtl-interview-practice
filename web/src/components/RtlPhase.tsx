@@ -16,13 +16,11 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function run() {
+  async function run(action: () => Promise<void>) {
     setRunning(true);
     setError(null);
     try {
-      const r = await api.submitRtl(id, code);
-      onSim(r.sim);
-      onView(r.view);
+      await action();
     } catch (e) {
       setError((e as Error).message);
       if (e instanceof ApiError && e.status === 409) api.getSession(id).then(onView, () => {});
@@ -30,6 +28,16 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
       setRunning(false);
     }
   }
+
+  const submit = () => run(async () => {
+    const r = await api.submitRtl(id, code);
+    onSim(r.sim);
+    onView(r.view);
+  });
+  const giveUp = () => {
+    if (!window.confirm('Give up on the RTL? It is recorded as not passed, the code review is skipped, and the session moves on.')) return;
+    return run(async () => onView(await api.giveUp(id)));
+  };
 
   return (
     <div className="phase">
@@ -44,7 +52,8 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
         }}
       />
       <div className="actions">
-        <button onClick={run} disabled={running || !code.trim()}>{running ? 'Running…' : 'Run testbench'}</button>
+        <button onClick={submit} disabled={running || !code.trim()}>{running ? 'Running…' : 'Run testbench'}</button>
+        <button className="secondary" onClick={giveUp} disabled={running}>Give up</button>
         <span className="muted">Runs so far: {view.state.rtl.attempts}</span>
         {error && <span className="error">{error}</span>}
       </div>
