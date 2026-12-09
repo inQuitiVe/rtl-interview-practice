@@ -1,0 +1,6 @@
+id: age-tracker
+title: Age Tracker
+difficulty: medium
+tags: [ordering, queue]
+suggestedMinutes: 30
+topModule: age_tracker

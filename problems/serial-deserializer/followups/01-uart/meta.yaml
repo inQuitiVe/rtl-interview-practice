@@ -1,0 +1,3 @@
+type: code
+title: A real UART receiver
+topModule: uart_rx

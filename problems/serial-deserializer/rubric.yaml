@@ -1,0 +1,48 @@
+whiteboard:
+  - id: frame-sequence
+    level: must
+    point: The three parts of a frame are handled in order, with a start bit recognised only while the receiver is waiting for a frame, then exactly DATA_SZ data bits taken whatever their values, and only then a look for the stop bit
+    hints:
+      - In the middle of a frame a data bit of 0 arrives. Is it a data bit or a new start bit, and how does your design tell?
+      - How does your design know that it has taken exactly DATA_SZ data bits, and what does it look for after the last one?
+  - id: bit-order
+    level: must
+    point: Every data bit lands in its own position of out, with the first data bit received in bit 0
+    hints:
+      - The data bits arrive as 1, 0, 0, 0, 0, 0, 0, 0 in time order. What value should out show?
+      - After all DATA_SZ data bits have arrived, where in your register is the first one?
+  - id: late-stop-bit
+    level: must
+    point: A 0 where the stop bit should be keeps the receiver waiting, for any number of cycles, with the data it collected unchanged, and the first 1 completes the frame
+    hints:
+      - After the last data bit the line stays 0 for three more cycles and then goes to 1. What should the receiver do in each of those cycles?
+      - While the receiver waits for the stop bit, can anything in your design change the data it has already collected?
+  - id: done-timing
+    level: must
+    point: done is a single-cycle pulse in the cycle right after the edge that sampled the stop bit, out holds the data in that cycle, and a start bit sampled on the very next edge begins a new frame with no idle cycle needed
+    hints:
+      - Sketch sig, done and out for one frame around the clock edges. In which cycle is done high, and for how many cycles?
+      - The next frame's start bit is sampled on the edge right after the stop bit. Is your design ready to take it as a start bit there?
+  - id: sizing
+    level: plus
+    point: States how wide the bit counter must be and how the states are encoded for any DATA_SZ, and what that costs in flip-flops
+    hints:
+      - How many different counts does your design need to tell apart for DATA_SZ data bits, and how many bits does that take?
+      - How many states does your controller have, and how would you encode them?
+  - id: real-uart
+    level: plus
+    point: Explains what a real UART receiver does differently, such as running on a clock much faster than the bit rate, sampling near the middle of each bit, and treating a 0 stop bit as a framing error rather than waiting
+    hints:
+      - On a real link, each bit lasts many cycles of the receiver's clock. How would you decide when to look at the line?
+      - A real line can be broken or noisy. What should a receiver report when the stop bit is 0?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: complete-next-state
+    point: The next-state logic covers every state and both values of sig, assigns every signal on every path so no latches are inferred, and has a default that cannot leave the machine stuck
+  - id: counter-width
+    point: The bit counter is sized from DATA_SZ (for example with $clog2) and reaches its last value exactly at the last data bit, with nothing hard-coded to 8
+  - id: registered-done
+    point: done comes straight from a flip-flop or from state only, so it does not depend combinationally on sig
+  - id: reset-scope
+    point: Reset puts the controller back to waiting for a frame and clears done; the data register needs no reset because out is only meaningful while done is 1

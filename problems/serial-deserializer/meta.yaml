@@ -1,0 +1,6 @@
+id: serial-deserializer
+title: Serial Frame Deserializer
+difficulty: easy
+tags: [fsm, serial]
+suggestedMinutes: 25
+topModule: des

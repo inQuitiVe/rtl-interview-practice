@@ -1,0 +1,48 @@
+whiteboard:
+  - id: dense-ranks
+    level: must
+    point: The valid entries' ages always form exactly the values 0 up to n - 1, with no gap and no duplicate, through any sequence of allocations and deallocations
+    hints:
+      - Take three valid entries and free the middle one. What do the other two show afterwards, and what should they show?
+      - After any operation, how many valid entries have an age smaller than the oldest one, and is there any age value skipped or used twice?
+  - id: dealloc-shift
+    level: must
+    point: When an entry is freed, exactly the entries that were older than it change, each by one step, and the younger ones are left alone
+    hints:
+      - Entry 3 is freed. Which entries lose some of their wait and which ones never depended on it?
+      - Compare each entry's age with the age of the freed entry. For which entries does the order relative to the freed one matter, and what does their rank become?
+  - id: same-cycle
+    level: must
+    point: An allocation and a deallocation in the same cycle give the right ranks for all entries, with every decision based on the ages before the update
+    hints:
+      - Both happen at the same edge. Does the new entry count as older or younger than the freed one, and does the freed one count for the new one?
+      - Work out the ages for an entry just younger than the freed one and an entry just older than it, once with only the allocation, once with only the deallocation, and then combine the two.
+  - id: invalid-entries
+    level: must
+    point: Invalid entries are kept apart from the valid ones, showing the specified age value and never being moved into the range of the valid ranks or counted among them
+    hints:
+      - Allocation makes every entry one older. Should that include the entries that are not in use?
+      - What value does an invalid entry show, and can a valid entry ever need that same value in a way that confuses the two?
+  - id: cost
+    level: plus
+    point: Compares the cost of the approach, for example DEPTH comparators and adders against a DEPTH by DEPTH matrix of order bits, and says what each makes cheap
+    hints:
+      - How does the amount of logic grow with DEPTH in your design, and how many flip-flops do you need?
+      - Is there another way to store the order that makes it cheap to ask which of two entries is older, and what does it cost in state?
+  - id: find-oldest
+    level: plus
+    point: Explains how the oldest entry, or the oldest entry among those that are ready, would be found from the stored ages
+    hints:
+      - You want to issue the oldest entry. What does its age look like among the valid entries?
+      - Some entries are not ready. How does the choice change, and does it need the ages to be dense?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: pre-update-ages
+    point: The shift decisions are written from the ages before the clock edge (the registered values), not from partly updated values
+  - id: reset-all-state
+    point: Reset puts every entry in the invalid state with the specified age, so nothing from earlier traffic survives
+  - id: no-latch
+    point: Combinational blocks assign every output on every path, and the loop over entries covers all DEPTH entries, including when DEPTH is not a power of two
+  - id: width-safety
+    point: Age arithmetic cannot wrap or overflow for invalid entries, and the constant DEPTH - 1 is sized to WIDTH so a non power of two DEPTH works
