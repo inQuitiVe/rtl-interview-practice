@@ -1,0 +1,1 @@
+Your picker now serves a DRAM controller shared by several masters, for example a CPU whose accesses are scattered over many rows and a DMA engine that streams through large buffers. FR-FCFS raises throughput. What can go wrong with it in such a system, and how would you tune or fix it?

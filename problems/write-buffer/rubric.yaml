@@ -1,0 +1,48 @@
+whiteboard:
+  - id: drain-order
+    level: must
+    point: Writes go to memory in the order they were accepted, one memory write for each accepted write, including repeated writes to the same address, which are neither merged nor dropped
+    hints:
+      - The core writes A, then B, then A again. Which writes reach memory, and in what order?
+      - Two writes to the same address are waiting at once. Does memory see both of them, and which value does it end up with?
+  - id: forward-youngest
+    level: must
+    point: A read to an address with waiting writes gets the data of the youngest waiting write to that address, not the stale value in memory, and a read to any other address reports a miss
+    hints:
+      - A write to address A is still waiting in the buffer when the core reads A. What would memory return for that read?
+      - Address A was written twice and both writes are still waiting. Which of the two values did the program write last?
+  - id: lookup-boundary-stalls
+    level: must
+    point: The lookup sees exactly the held writes (the write offered in the current cycle not yet, the write that drains at the coming edge still), and stalls are handled on both sides, with no write accepted while the buffer is full and the oldest write kept on the memory side while mem_ready is 0
+    hints:
+      - Which writes does your lookup compare against in a given cycle? Is the one offered on in_* included, and the one that leaves at the coming edge?
+      - In one cycle the buffer is full, mem_ready is 1, the oldest held write is to A, and the core offers a new write to A while reading A. Walk through every output in that cycle.
+  - id: youngest-after-wrap
+    level: must
+    point: When several held writes match, the youngest one is chosen by age, and the choice stays correct after the storage has been reused many times (for example after circular pointers wrap), not only right after reset
+    hints:
+      - Several held writes have address rd_addr. How does your design tell which of them is the youngest?
+      - Fill the buffer, drain two writes, then write the same address twice more. Which slots do those writes land in, and does your selection still pick the newer one?
+  - id: lookup-cost
+    level: plus
+    point: Discusses the cost and timing of the lookup, DEPTH address comparators plus a select of the youngest match by age, all on the read path, and how area and delay grow with DEPTH
+    hints:
+      - How many address compares does one lookup need, and do they happen one after another or at once?
+      - After the compares, what logic picks one data word out of the matches, and how does its depth change when DEPTH doubles?
+  - id: hit-alternatives
+    level: plus
+    point: Compares the options on a read hit, forwarding the data from the buffer or holding the read until the matching writes have drained (possibly draining them early), in read latency, logic and complexity
+    hints:
+      - Is forwarding the only way to keep a read from getting a stale value?
+      - If the read waited instead, how long could it have to wait, and what does that cost the core compared with the forwarding logic?
+code_review:
+  - id: no-comb-ready
+    point: in_ready is computed from the buffer state only, with no combinational path from mem_ready or any other input to in_ready
+  - id: held-tracking
+    point: Each entry's held state is tracked, for example with a valid bit per entry, and the lookup compares only held entries, so a drained entry can never hit
+  - id: age-priority
+    point: The select among matching entries goes by age, youngest first, and stays correct after the pointers wrap, rather than going by slot index
+  - id: reset-valid
+    point: Reset clears every valid bit (or the occupancy and pointers), so no write held before reset can drain or hit afterwards; the data storage needs no reset
+  - id: parameterized
+    point: Everything is derived from DEPTH, ADDR_W and DATA_W, and the pointer wrap is explicit, so a DEPTH that is not a power of two works

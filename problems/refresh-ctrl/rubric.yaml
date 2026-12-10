@@ -1,0 +1,48 @@
+whiteboard:
+  - id: owed-count
+    level: must
+    point: The design tracks how many refreshes are owed, up by one for each interval of T_REFI cycles and down by one for each REF, and the count can go below zero to remember refreshes done ahead of time
+    hints:
+      - After a REF done early while the memory was idle, how does your design remember that the next due refresh is already covered?
+      - What are the smallest and the largest number of refreshes your design must remember as owed, and how does it store a value below zero?
+  - id: policy
+    level: must
+    point: The policy matches the spec, postponing REF while busy until MAX_OWED are owed and then refreshing whatever busy is, and refreshing while idle only while fewer than MAX_AHEAD refreshes have been done ahead
+    hints:
+      - Requests keep waiting for a very long time. When does your design stop waiting and refresh anyway?
+      - The memory is idle and nothing is owed. Should a REF go out, and how many in a row before your design stops?
+  - id: blocked-window
+    level: must
+    point: After a REF at edge n, blocked is 1 in exactly the T_RFC - 1 cycles before edges n + 1 to n + T_RFC - 1 (never when T_RFC = 1), no REF is issued while it is 1, and the next REF can go out at edge n + T_RFC, so back-to-back REFs are exactly T_RFC edges apart
+    hints:
+      - A REF goes out at edge n. At which edge can the next REF go out, and in which cycles must blocked be 1 for that?
+      - Walk your design through the cycles after a REF with T_RFC = 2, then with T_RFC = 1. How many cycles is blocked 1 in each case, and in which cycle may ref_go be 1 again?
+  - id: same-edge
+    level: must
+    point: When a refresh becomes due at the same edge as a REF is issued, both are counted, so no interval is ever lost or gained
+    hints:
+      - What happens to your owed count at an edge where the interval timer expires and a REF also goes out?
+      - If your update logic picks one of two events at an edge, which event is dropped when both happen, and how does that change the long-term refresh rate?
+  - id: why-flexible
+    level: plus
+    point: Explains why postponing and pulling in help, since a REF stalls all waiting requests for T_RFC cycles, so moving REFs out of busy bursts into idle time hides that stall, while every postponed REF is made up later and every early one is saved later, so the average stays one REF per T_REFI cycles
+    hints:
+      - What does a REF cost the requests that are waiting when it goes out?
+      - Over a long time, how many REFs go out per T_REFI cycles, whatever the pattern of busy?
+  - id: widths
+    level: plus
+    point: Sizes each counter from the parameters, the interval timer from T_REFI, the blocked counter from T_RFC, and the owed count so that it covers -MAX_AHEAD to MAX_OWED, either signed or with an offset
+    hints:
+      - How many bits does each of your counters need, and which parameter sets that number?
+      - How does your design represent a negative owed count, and do its comparisons still work at both limits?
+code_review:
+  - id: owed-arithmetic
+    point: The owed count's signed or offset arithmetic is correct at both limits, the compares with MAX_OWED and -MAX_AHEAD are signed (or use a correct offset), and no value from -MAX_AHEAD to MAX_OWED overflows the register
+  - id: no-lost-tick
+    point: The interval timer never loses or adds a tick, it wraps after exactly T_REFI edges, and its tick updates the owed count even at an edge where a REF is also issued
+  - id: comb-ref-go
+    point: ref_go is combinational from registered state and busy in the same cycle, and every combinational path assigns every output, so no latch is inferred
+  - id: reset
+    point: Reset clears the owed count, the interval timer and the blocked counter, so no owed refresh, partial interval or blocked window survives a reset
+  - id: parameterized
+    point: Every width comes from the parameters (for example $clog2 of the largest value each counter must hold), with nothing hard-coded to the default values

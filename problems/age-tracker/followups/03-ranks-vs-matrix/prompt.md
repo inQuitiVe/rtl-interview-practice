@@ -1,0 +1,1 @@
+Your queue grows to 64 entries, and it must pick the oldest ready entry in every cycle at 1 GHz. Compare storing ranks, as in this problem, with an age matrix, which keeps one bit per pair of entries saying which of the two is older. Which do you choose, and why?

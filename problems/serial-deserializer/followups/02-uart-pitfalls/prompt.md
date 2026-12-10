@@ -1,0 +1,1 @@
+Your `uart_rx` samples each bit once, near its middle, with 16 clocks per bit, 8 data bits and one stop bit. How far apart can the two chips' clock frequencies be before it reads wrong bits? Derive it. What else can go wrong in real use, and how does a receiver guard against it?

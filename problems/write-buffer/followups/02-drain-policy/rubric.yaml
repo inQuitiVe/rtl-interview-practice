@@ -1,0 +1,11 @@
+points:
+  - id: reads-first
+    point: Explains why reads go first, from what the core waits for. A load stalls the core until its data comes back, while a posted write has already let the core move on, so while the buffer has room the controller serves reads and lets writes wait, and a waiting write only costs anything once the buffer fills up
+  - id: batch-drain
+    point: Explains the turnaround cost and how batching avoids it. Every switch from reads to writes and back leaves the bus idle, so draining one write between reads pays two turnarounds for that single write; draining in batches, starting when the buffer reaches a high watermark and stopping at a low watermark, shares the same two turnarounds among the whole batch (with t idle cycles per switch, one write alone costs 2t idle cycles, a batch of n writes costs 2t/n per write)
+  - id: too-lazy
+    point: Explains what goes wrong when draining starts too late. The buffer fills, in_ready drops and the core stalls on its stores; then a forced drain of many writes holds the bus while reads queue behind it, so read latency spikes; and making the buffer bigger to put this off makes the lookup (one comparator per entry plus the youngest-match select on the read path) larger and slower
+  - id: merging
+    point: Explains what merging changes. Combining waiting writes to the same address saves bus cycles and buffer entries, but memory then sees fewer writes, and possibly in a different order (A, B, A merged into one A ahead of B makes the second value of A reach memory before B), which is wrong wherever another agent observes the writes (device registers, data shared with other cores or devices); with byte enables the merge has to work per byte, the younger write's enabled bytes overriding and the enables combined
+  - id: read-hit-safety
+    point: Explains why serving reads first is safe only with the lookup. A read that overtakes an older write to the same address would get the stale value from memory, so a read that hits the buffer must be served from it or wait until those writes drain; and if the lookup compares fewer address bits (for example per cache line, to save comparators), a partial match has to be treated as a hit (the read waits for those writes to drain), never as a miss, because a false miss returns stale data while a false hit only costs time

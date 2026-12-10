@@ -1,0 +1,1 @@
+Your cache stops on every miss, and suppose a memory read takes 100 cycles. What does that cost? Now let the cache keep serving requests while misses are outstanding, and let a dirty victim wait in a buffer so that the fill goes to memory first: what state do you need, what limits how many misses can overlap, and what can go wrong?

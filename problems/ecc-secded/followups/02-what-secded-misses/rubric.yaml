@@ -1,0 +1,11 @@
+points:
+  - id: three-flips
+    point: Explains how three or more flips defeat the code. An odd number of flips makes the overall parity report a single error, and the syndrome of the flipped positions can equal another position's pattern, so the decoder flips that bit too and returns wrong data marked only as corrected; some patterns are flagged, and some even counts cancel to a zero syndrome and pass as clean
+  - id: accumulation-scrubbing
+    point: Explains that errors accumulate. A single flip in a rarely read word stays there until a second flip in the same word makes it uncorrectable; patrol scrubbing reads every word on a schedule, corrects it and writes it back, so single flips are removed before a second one is likely, and a read that corrects can also write the clean word back
+  - id: chip-failure
+    point: Explains that one failing chip (or data pin) corrupts every bit it supplies, here up to 8 bits of one word, far beyond SECDED, and names a remedy with how it works, such as a symbol-based code that corrects any error confined to one chip's 8-bit symbol, or spreading each chip's bits over several codewords so that one chip puts at most one bit into any codeword
+  - id: read-latency
+    point: Explains the delay the decoder adds to every read. Each syndrome bit is an XOR tree over many stored bits (with an extended Hamming code, up to 36 of the 72, about 6 levels of 2-input XOR, and 7 levels for the parity over all 72), followed by the syndrome decode and the correction mux, which can cost a cycle; the options are to pipeline the decoder, or to forward the data before the check finishes and cancel or poison it when an error is found
+  - id: cost
+    point: Gives the costs. 8 check bits per 64 data bits is 12.5% more storage and a 72-bit path (a ninth chip next to eight data chips). Because the check bits depend on all eight bytes, a byte write needs a read-modify-write, which costs an extra read, a read-to-write turnaround and write bandwidth, and a later read of the same word must wait for the merge or take its result

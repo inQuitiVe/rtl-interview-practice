@@ -1,0 +1,6 @@
+id: complex-mult
+title: Complex Multiplier with Three Multipliers
+difficulty: easy
+tags: [arithmetic, datapath]
+suggestedMinutes: 20
+topModule: cmult3

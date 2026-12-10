@@ -1,0 +1,1 @@
+Why must the pointers that cross between the two clock domains be Gray-coded? Give a concrete example of what goes wrong with binary pointers. And why are `full` and `empty` still safe when the crossed pointer is a few cycles old?

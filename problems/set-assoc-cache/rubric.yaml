@@ -1,0 +1,48 @@
+whiteboard:
+  - id: lookup
+    level: must
+    point: The index bits of the address select one set, the tag is stored with each line and compared against the request's tag in every way of that set, and a hit needs both a valid line and a tag match
+    hints:
+      - Two addresses have the same low bits but different upper bits. Where can each of them be stored, and how do you tell which one a way holds?
+      - Right after reset, the tag stored in some way happens to equal the request's tag. Is that a hit?
+  - id: replacement
+    level: must
+    point: A miss fills an invalid way of the set while one exists and otherwise evicts the least recently used line of that set, and the recency state changes on every read hit, write hit and newly installed line, not only on misses
+    hints:
+      - With two ways, the core uses A, B, A and then C, all in one set. Which line should C replace?
+      - Trace your recency state through a read hit. Which parts of it change, and what would go wrong if none did?
+  - id: write-back
+    level: must
+    point: Every write marks its line dirty, an evicted dirty line is written to memory at its own address rebuilt from its stored tag and the set index, and an evicted clean line is dropped with no memory traffic
+    hints:
+      - A line was filled by a read, written twice, and is now evicted. What must reach memory, and how does your design know?
+      - When a line is evicted to make room for a new address, which bits of the old line's address do you still have, and where do the others come from?
+  - id: miss-sequence
+    level: must
+    point: The miss handling works with any memory delay, writing back a dirty victim, reading the word for a read miss, installing the line and responding exactly once, with each memory request held until it is accepted and none lost or sent twice
+    hints:
+      - Walk a read miss with a dirty victim through your design cycle by cycle while the memory keeps mem_req_ready low for a few cycles. What does each step wait for?
+      - The read data comes back after an unknown number of cycles. What tells your design when to install the line and respond, and what stops it from sending the read again meanwhile?
+  - id: lru-cost
+    level: plus
+    point: Discusses how the cost of exact LRU state per set grows with WAYS (for example log2(WAYS) bits per way as age counters, or WAYS*(WAYS-1)/2 bits as a pairwise order, and at least log2(WAYS!) bits in any encoding) and names cheaper approximations such as tree pseudo-LRU
+    hints:
+      - How many different recency orders can the lines of one set be in?
+      - At 16 ways, how many bits per set does your recency scheme need, and how much of it changes on every access?
+  - id: write-miss-fill
+    level: plus
+    point: Explains why a write miss needs no memory read here (the written word is the whole line) and when it would (a line longer than the write, whose other words must come from memory unless the cache keeps a valid bit per word or does not allocate on a write miss)
+    hints:
+      - On a write miss, which part of the new line does the core's write supply?
+      - If a line held 16 words and the core wrote one of them, where would the other 15 come from?
+code_review:
+  - id: miss-fsm
+    point: The miss handling is one clear state machine with named states (for example idle, write-back, fill request, wait for data), where each state waits for one event and every state has a defined next state
+  - id: mem-handshake
+    point: mem_req_valid and the request fields come from stable state and are held until the request is accepted, and the design moves on only when the handshake completes (or mem_resp_valid arrives), never after a fixed number of cycles
+  - id: lru-every-access
+    point: The recency update is written once and applied on every read hit, write hit and newly installed line, rather than copied into several branches or done only on misses
+  - id: reset-state
+    point: Reset clears every valid and dirty bit and puts the recency state into a consistent starting order; the tag and data arrays need no reset
+  - id: parameterized
+    point: The index and tag widths are derived from SETS and ADDR_W, the write-back address is rebuilt from the stored tag and the index, and loops follow WAYS, with nothing sized for the defaults

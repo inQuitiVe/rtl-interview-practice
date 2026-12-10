@@ -1,0 +1,1 @@
+Suppose the cache grows to 32 KB, 8-way set associative, with 64-byte lines of 4-byte words and 32-bit byte addresses. How does an address split into tag, index and offset, and how many bits does the cache need to hold the tag, valid and dirty bits of every line? What changes on a read miss and on a write miss now that a line holds many words?

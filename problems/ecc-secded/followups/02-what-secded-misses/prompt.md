@@ -1,0 +1,1 @@
+Your memory controller protects each 64-bit word with this SECDED code, so 72 bits are stored per word. Suppose each word is read from nine memory chips that each supply 8 of those bits. Which failures can still corrupt data or bring the system down, and what do real memory controllers add against them? Also, what does the protection itself cost?

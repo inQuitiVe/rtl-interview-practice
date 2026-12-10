@@ -1,0 +1,11 @@
+points:
+  - id: blocking-cost
+    point: Explains the cost through the mechanism. While one miss waits 100 cycles for memory the cache accepts nothing, so every later request waits behind it, even a hit to a line already in the cache, and the core stalls although the data it needs is there; for example, with 1-cycle hits and 2 misses in every 100 requests, the average request takes 1 + 0.02 x 100 = 3 cycles, three times a hit
+  - id: mshr
+    point: Describes miss status holding registers (MSHRs), one per outstanding miss, holding the line address and the requests waiting for it with where their data goes, so hits keep going and several misses overlap; every new miss compares its line address with all busy MSHRs, and on a match (a second miss to a line already being fetched) it joins that MSHR instead of sending another fill, which would waste memory bandwidth and could install the same line in two ways of the set, so that a later lookup hits twice
+  - id: victim-hazard
+    point: Explains the dirty-victim hazard. While the evicted dirty line waits in the write-back buffer, memory still holds the old value at that address, so a later miss to that address sends a fill to the same address as the waiting write-back and would read the stale value; every miss must compare its address with the waiting write-backs and take the data from the buffer, or wait until that write-back has reached memory
+  - id: writeback-buffer
+    point: Explains what the buffer buys and costs. Without it, a read miss with a dirty victim waits for the write-back and then for the fill, one after the other; with it the fill goes first, so the core gets its data one memory transaction sooner and the write-back drains later when memory is free; the price is the buffer storage, the address compare above on every miss, and a stall when the buffer is full
+  - id: mshr-count
+    point: Explains what bounds the overlap with outstanding = throughput x latency (Little's law). Each miss holds its MSHR until the fill returns, so sustaining one miss every 10 cycles with a 100-cycle latency needs 100 / 10 = 10 MSHRs; with fewer, the number of misses in flight, and so memory throughput, is capped at the MSHR count, and when all MSHRs are busy a new miss must stall the cache (hits to present lines can still proceed)

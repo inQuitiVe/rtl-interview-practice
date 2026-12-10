@@ -1,0 +1,11 @@
+points:
+  - id: starvation
+    point: Explains how starvation happens. An old request misses in its bank while younger requests hit the row that is open there; every ready hit is served first, and new hits to the same row keep arriving, so the row is never closed and the old miss is never picked. Without a guard its wait has no bound
+  - id: master-unfairness
+    point: Explains the unfairness between masters. A streaming master with high row locality has most of its requests as row hits, so it wins most picks and keeps its rows open, while a master with scattered accesses, such as the CPU, sees mostly misses and waits behind it. Because the CPU stalls on its loads, the whole system can slow down even though the DRAM throughput looks good
+  - id: cap-tuning
+    point: Explains how to tune CAP and why it is a trade-off. A small CAP often forces an old miss out while hits are still waiting, which closes a busy row (a precharge plus an activate) that those hits must then open again; a large CAP lets the oldest request wait behind up to about CAP hits, so its worst-case wait grows roughly as CAP times the time it takes to serve one hit
+  - id: fixes
+    point: Names fixes beyond the cap and how each one bounds the wait. Per-master fairness or quotas limit how many picks one master may take in a window, or favour the master that was served least recently; batching marks the requests present at one moment and serves the whole marked batch before any newer request, so a request can only be overtaken by requests of its own batch; priority classes, each with its own guard, protect the latency-critical masters
+  - id: long-row-runs
+    point: Explains why very long runs of row hits bring less than they seem to. While one row stays open for a long run of hits, every other request to that bank needs a different row and cannot start until that row is closed, so it waits for the whole run; and a refresh, which needs the bank's rows closed, or a write drain, which switches the bus to a burst of writes, breaks the run anyway

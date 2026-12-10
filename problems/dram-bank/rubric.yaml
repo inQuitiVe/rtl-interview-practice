@@ -1,0 +1,42 @@
+whiteboard:
+  - id: bank-states
+    level: must
+    point: The design keeps the bank's state (closed, or open with the row given by its ACT) and allows each command only in the right state, ACT only when closed, and RD, WR and PRE only when open
+    hints:
+      - The bank is closed. Which of the four commands could ever be legal, and what changes after an ACT?
+      - Besides the timing, what does your design have to remember between an ACT and the next PRE, and what drives open_row?
+  - id: exact-edge
+    level: must
+    point: Each limit is counted from the right earlier command (T_RP from the last PRE, T_RCD and T_RAS from the ACT, T_RTP from the last RD, T_WR from the last WR), and each _ok output turns 1 in exactly the cycle before the first legal edge, with no off-by-one, also when a limit is 1
+    hints:
+      - With T_RCD = 3 and an ACT at edge 10, in which cycles is rd_ok 1? Walk your design through edges 10 to 13.
+      - Take a limit of 1. Right after the edge of the command, is the next command already allowed in your design, and what value does your counter or comparison hold at that point?
+  - id: pre-latest-limit
+    level: must
+    point: PRE waits for all of its limits at once (T_RAS from the ACT, T_RTP from the last RD, T_WR from the last WR), the latest one decides, and each later RD or WR moves its own limit, even while an earlier limit is still running
+    hints:
+      - A RD comes long after the ACT. Which limit now decides when PRE is allowed?
+      - A WR, then a RD at the next edge. Which of the two decides when PRE is allowed, and does your design still remember the other one? What if two WRs come back to back?
+  - id: physical-reasons
+    level: plus
+    point: Explains the physical reason behind each limit, for example that T_RCD lets the sense amplifiers sense the row, T_RAS lets them restore the charge that sensing drained from the cells, T_RTP lets the read data leave them, T_WR lets written data reach the cells, and T_RP lets the bit lines return to their middle level
+    hints:
+      - Why can a column not be read at the edge right after the ACT?
+      - What happens to the charge in a row's cells when the row is sensed, and what must happen before the row is closed?
+  - id: implementation-choices
+    level: plus
+    point: Compares ways to track the limits, for example a down-counter per limit against timestamps of the last commands, and sizes each counter or timestamp from the parameters so that long timings fit and nothing wraps
+    hints:
+      - How many bits does each of your counters need, and which parameter sets that number?
+      - Could you store when each command was issued instead of counting down? What would that cost in bits and comparators, and what happens after a long idle time?
+code_review:
+  - id: counter-width
+    point: Every counter or timestamp is sized from the parameters (for example $clog2 of the largest limit), so a long limit such as T_RAS = 20 fits, and no width is hard-coded to the default values
+  - id: ok-from-state
+    point: The _ok outputs are derived from registered state only (bank state and counters or timestamps), not from the command on the bus in the same cycle
+  - id: no-latch
+    point: Combinational blocks assign every output on every path, so no latches are inferred
+  - id: reset-closed
+    point: Reset puts the bank closed with every counter cleared, so no limit from before the reset is still pending afterwards
+  - id: load-compare
+    point: The value loaded into each counter and the compare that ends it agree (for example load T - 1 and allow at 0, or load T and allow at 1), so no limit is one cycle short or long, and a limit of 1 still works

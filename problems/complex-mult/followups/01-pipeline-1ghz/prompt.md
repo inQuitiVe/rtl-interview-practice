@@ -1,0 +1,1 @@
+This multiplier now has W = 16 and must run at 1 GHz inside a datapath that delivers a new pair of operands, with a valid bit, in every cycle. Where would you put pipeline registers, and what do you have to keep track of as you add them? What changes if the next block takes only 16-bit real and imaginary parts?

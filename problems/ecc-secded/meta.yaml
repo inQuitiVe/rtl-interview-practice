@@ -1,0 +1,6 @@
+id: ecc-secded
+title: SECDED ECC Encoder and Decoder
+difficulty: medium
+tags: [ecc, memory]
+suggestedMinutes: 30
+topModule: ecc_secded

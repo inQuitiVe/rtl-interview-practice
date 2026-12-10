@@ -1,0 +1,36 @@
+whiteboard:
+  - id: and-or
+    level: must
+    point: AND and OR each come from one mux. One gate input drives the select, the other gate input drives one data input, and a constant drives the other data input. From y = s·b + s'·a, a 0 on the data input picked when the select is 0 gives AND, and a 1 on the data input picked when the select is 1 gives OR. Either gate input may be the select, and the select signal itself may stand in for that constant, because it equals the constant whenever that data input is picked
+    hints:
+      - Write the mux output as a Boolean expression of s, a and b. What does it become when one data input is tied to a constant?
+      - Put one gate input on the select. For AND, what must the output be whenever that input is 0, and whenever it is 1? Ask the same for OR.
+  - id: not
+    level: must
+    point: NOT comes from one mux with the input on the select and constants on both data inputs, a 1 on the data input picked when the select is 0 and a 0 on the one picked when it is 1
+    hints:
+      - With only a and the two constants available, what can the mux output if a drives a data input, and what if a drives the select?
+      - If a drives the select, what must each data input hold?
+  - id: xor
+    level: must
+    point: XOR is built from two muxes, with the reason one is not enough. With one gate input on the select, the data inputs must be the other gate input and its complement (for example b when a = 0 and NOT b when a = 1); one mux fed only by a, b and the constants has no complement to offer, so it cannot give XOR, and a second mux must supply the complement, at least in the cases where it is picked. Reusing the NOT a mux as that complement, with b on the select, is fine
+    hints:
+      - Put a on the select. What must the output be when a = 0, and when a = 1?
+      - Is each of those values among a, b, 0 and 1? If not, which gate you have already built could supply it?
+  - id: universal
+    level: plus
+    point: Explains that the mux alone can build any logic function, and how. By Shannon expansion, f = x·f(x=1) + x'·f(x=0), so a function of n inputs is one mux with x on the select choosing between two functions of n - 1 inputs; repeating this gives a tree of muxes with the truth table's 0s and 1s at the leaves, 2^n - 1 muxes in n levels for a full tree. An FPGA lookup table is such a tree, with its configuration bits at the leaves and the inputs on the selects
+    hints:
+      - Could mux2 also build a function of three inputs, for example a majority vote? What would go on its data inputs?
+      - Put one input on the select. What does each data input then have to compute, and how many inputs does that function have?
+code_review:
+  - id: only-mux2
+    point: mux_gates contains only mux2 instances, wires between them and the constants 1'b0 and 1'b1, with no operators, no assign with logic, no always block and no other modules
+  - id: mux2-unchanged
+    point: mux2 is in the file exactly as given, with the same ports and the same function, and was not edited to make a gate easier
+  - id: minimal-count
+    point: Each output uses the fewest muxes possible, one each for NOT, AND and OR and two for XOR; the mux that makes the complement for XOR may be the NOT mux shared with y_not, which gives four instances in all instead of five
+  - id: named-wires
+    point: Internal wires and instances have names that say what they carry or do, for example not_b or u_xor
+  - id: named-ports
+    point: Instance ports are connected by name (.a(...), .s(...)) rather than by position, so it is easy to check which signal reaches which data input

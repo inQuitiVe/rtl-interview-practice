@@ -1,0 +1,6 @@
+id: axi-id-reorder
+title: ID Ordering Buffer
+difficulty: hard
+tags: [axi, ordering]
+suggestedMinutes: 40
+topModule: id_reorder

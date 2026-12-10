@@ -1,0 +1,6 @@
+id: dram-bank
+title: DRAM Bank Timing Tracker
+difficulty: medium
+tags: [memory, timing, fsm]
+suggestedMinutes: 35
+topModule: dram_bank

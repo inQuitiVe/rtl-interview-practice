@@ -1,0 +1,6 @@
+id: write-buffer
+title: Write Buffer with Read Forwarding
+difficulty: hard
+tags: [memory, hazard]
+suggestedMinutes: 40
+topModule: write_buffer

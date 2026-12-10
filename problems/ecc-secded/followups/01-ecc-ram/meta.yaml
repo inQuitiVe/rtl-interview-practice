@@ -1,0 +1,3 @@
+type: code
+title: ECC memory with byte writes
+topModule: ecc_ram

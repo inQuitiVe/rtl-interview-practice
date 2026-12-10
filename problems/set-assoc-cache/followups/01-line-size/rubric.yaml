@@ -1,0 +1,9 @@
+points:
+  - id: address-split
+    point: Derives the split step by step. 32 KB / 64 B = 512 lines, and 512 lines / 8 ways = 64 sets, so the index is log2(64) = 6 bits; a 64-byte line needs log2(64) = 6 offset bits (4 of them pick one of the 16 words, 2 the byte within the word); the tag is the remaining 32 - 6 - 6 = 20 bits; with a valid and a dirty bit per line the cache needs 512 x (20 + 1 + 1) = 11,264 bits (1,408 bytes) for them, next to 32 KB of data
+  - id: burst-fill
+    point: Explains that a read miss now moves a whole line, 64 B / 4 B = 16 words, which memory sends as a burst over several cycles (16 transfers at one word per cycle), so the miss costs the memory latency plus the transfer time; the cache writes each arriving word at its offset and marks the line valid only once all 16 are in, and evicting a dirty line likewise writes back all 16 words
+  - id: partial-write-miss
+    point: Explains why a write miss now needs more than the write. The store supplies one word of the 16, so a line installed from it alone would hold 15 words of garbage that later reads would return as data; the cache must first read the line from memory and merge the write into it (the same fill as a read miss), or keep a valid bit per word so a partly written line is allowed, or not allocate on a write miss and send the write on to memory
+  - id: critical-word-first
+    point: Describes critical word first with early restart. Memory sends the word the core asked for first and then wraps around the rest of the line, and the cache responds as soon as that word arrives while the other 15 keep streaming in, so the core waits for the latency plus one transfer instead of the whole burst; the line is incomplete until the burst ends, so another access to it meanwhile must wait or check which words have already arrived

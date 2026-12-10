@@ -1,0 +1,11 @@
+points:
+  - id: three-latencies
+    point: Derives the three latencies from the commands each case needs. A row hit needs only the RD, so it takes CL = 15 cycles. A request to a closed bank needs an ACT and then the RD tRCD later, so tRCD + CL = 30. A row conflict (another row open) needs a PRE, the ACT tRP later and the RD tRCD after that, so tRP + tRCD + CL = 40
+  - id: break-even
+    point: Derives the break-even. With close page every request finds the bank already precharged, so it always pays 30. With open page a hit pays 15 and a miss finds another row open and pays 40, so the average is 15h + 40(1 - h) = 40 - 25h, which is below 30 when h > 10/25 = 40%. In general open page saves tRCD on every hit and loses tRP on every miss, so it wins when h > tRP / (tRP + tRCD)
+  - id: traffic
+    point: Explains through the hit rate which traffic suits which policy. One stream reading consecutive addresses reads many columns of the same row in turn, so most of its accesses hit and open page wins. Many masters interleaving unrelated addresses to the same bank make the next request to a bank likely to want a different row, so the hit rate falls below the break-even, each miss pays tRP on the critical path, and close page wins
+  - id: practical-policies
+    point: Describes at least one policy between the two and how it works, for example closing a row once it has been idle for a set number of cycles (a burst still gets its hits, and a bank left idle is precharged before its next request), predicting per bank from its recent hits and misses, or auto-precharge (a RD or WR that tells the DRAM to precharge by itself), which saves a command slot on the shared bus and precharges at the earliest legal time
+  - id: open-row-costs
+    point: Names other costs of keeping rows open and why they arise. An open bank keeps its sense amplifiers powered, so it draws more power while it waits. A conflict that comes soon after an ACT must still wait for tRAS before its PRE, so it can cost more than tRP. A refresh needs every bank precharged, so it closes all open rows anyway, and the requests right after it find closed banks

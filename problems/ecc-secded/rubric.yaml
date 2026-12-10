@@ -1,0 +1,48 @@
+whiteboard:
+  - id: locate-single-flip
+    level: must
+    point: One flipped bit can be located wherever it is, check bits included, because every codeword position gives its own distinct non-zero pattern when the check bits are recomputed from the received word and compared with the stored ones (the syndrome), and that pattern names the bit to flip
+    hints:
+      - One stored bit flips. What does your decoder compute that tells it which bit it was?
+      - For each codeword position, list which check comparisons fail when only that bit flips. What must be true of that list for the decoder to name the position, including when the flip is in a check bit itself?
+  - id: one-vs-two
+    level: must
+    point: One flip is told apart from two, for example with a parity over the whole codeword that changes for an odd number of flips, so that a mismatch with unchanged overall parity is flagged as uncorrectable instead of being "corrected"
+    hints:
+      - Two bits flip. What does your decoder see, and could it mistake that for a single flip somewhere else?
+      - Is there a check whose result changes when one bit flips but is back to normal when two bits flip?
+  - id: check-bit-count
+    level: must
+    point: Derives how many check bits are needed and why, from the number of distinct cases a single-error syndrome must name (every codeword position, check bits included, plus no error, so 2^r >= DATA_W + r + 1), plus one bit for double-error detection, with a worked case such as 64 data bits needing 7 + 1 = 8 extra bits (72 in all)
+    hints:
+      - How many different situations must the check bits be able to tell apart for a single error?
+      - The check bits can flip too. Do they need patterns of their own, and what count does that give for 64 data bits?
+  - id: all-outcomes
+    level: must
+    point: Every outcome gives the right data and flags, no flip, a flipped data bit, a flipped check bit, a flipped overall parity bit (data unchanged, still reported as corrected) and two flips (reported as uncorrectable, never as corrected)
+    hints:
+      - Which kinds of bits can flip in your codeword, and does your decoder handle each kind?
+      - Trace your decoder when the only flipped bit is the overall parity bit. What do dec_data and the two flags show?
+  - id: read-path-delay
+    level: plus
+    point: Discusses the decoder's place on the read data path, XOR trees about log2 of their input count deep, then the syndrome decode and the correction mux, and how the choice of code (for example odd-weight columns as in Hsiao codes, or balanced row weights) shortens or evens out that path
+    hints:
+      - The decoder sits between the memory and whoever asked for the data. How many logic levels does it add to a read?
+      - Do all your check bits cover the same number of positions? What would change in the slowest path if they did, or if every column had an odd number of ones?
+  - id: three-flips
+    level: plus
+    point: Explains what three flips can do, the overall parity looks like a single flip and the syndrome can match a real position, so a wrong bit is "corrected" and bad data is passed on as good
+    hints:
+      - Three bits flip. What does the overall parity check say?
+      - Could the pattern from three flips be the same as the pattern of one flip somewhere else, and what would your decoder then do?
+code_review:
+  - id: no-latch
+    point: Combinational blocks assign every output and every temporary on every path, so no latches are inferred
+  - id: parameterized
+    point: Works for every tested width with no hard-coded bit positions, masks or widths; positions and loops come from DATA_W and CODE_W
+  - id: derived-check-count
+    point: The number of check bits is derived from the parameters (from CODE_W, or with the 2^r >= DATA_W + r + 1 rule), not assumed for one width
+  - id: syndrome-from-received
+    point: The syndrome and the overall parity are computed from the received codeword (dec_code), with nothing taken from enc_data or the encoder outputs
+  - id: single-flip-correction
+    point: The correction flips exactly one bit and only in the single-error case; a double error or a flip of the overall parity bit alone leaves the data bits untouched

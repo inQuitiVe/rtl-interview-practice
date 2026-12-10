@@ -1,0 +1,36 @@
+whiteboard:
+  - id: three-products
+    level: must
+    point: Both outputs come from at most three multiplications, and expanding the products is shown to give exactly a_re*b_re - a_im*b_im and a_re*b_im + a_im*b_re. Any correct rearrangement counts, for example k1 = b_re(a_re + a_im), k2 = a_re(b_im - b_re), k3 = a_im(b_re + b_im) with p_re = k1 - k3 and p_im = k1 + k2, or k1 = a_re*b_re, k2 = a_im*b_im, k3 = (a_re + a_im)(b_re + b_im) with p_re = k1 - k2 and p_im = k3 - k1 - k2
+    hints:
+      - The direct formula needs four products, but additions are cheap. Could you multiply sums or differences of the inputs instead of the inputs themselves?
+      - Expand one product of a sum, for example b_re*(a_re + a_im). Which terms of p_re and p_im does it already contain, and what would each output still have to add or remove?
+  - id: bit-growth
+    level: must
+    point: Every intermediate value is sized from W so that the outputs are exact, with signed arithmetic throughout. A sum or difference of two W-bit inputs needs W+1 bits, a product of such a sum and a W-bit input needs 2W+1 bits, and the outputs need 2W+1 bits; a negative value is sign-extended, never zero-extended, when it is widened. Keeping an intermediate at 2W+1 bits and letting it wrap is also correct when the reason is given, namely that the exact outputs fit in 2W+1 bits, so arithmetic modulo 2^(2W+1) still gives them exactly
+    hints:
+      - How large in magnitude can each intermediate value in your design get, and how many bits does that take?
+      - Add the two most negative W-bit values, then multiply that sum by the most negative value. How many bits do the sum and the product need, and how do you widen a negative number?
+  - id: extremes
+    level: must
+    point: The design is checked at the extremes, the most negative input values. For example, with all four inputs at -2^(W-1) a pre-sum reaches -2^W and a product and p_im reach +2^(2W-1), and the candidate shows that the outputs are still exact there, because every intermediate has room for its value or because any wrap is shown to cancel in a final result that fits (a 2W-bit result would wrap p_im to -2^(2W-1))
+    hints:
+      - Which input values make the values inside your design largest in magnitude?
+      - Set all four inputs to -2^(W-1) and follow every signal of your design. Does each one still hold its exact value, and do the outputs?
+  - id: trade-off
+    level: plus
+    point: Discusses the trade-off. The three-multiplier form saves one multiplier, but it needs five adders or subtractors instead of two, puts an adder in front of the multipliers, which lengthens the path, and makes each multiplier that takes a sum one bit wider. It pays off when multipliers are expensive compared with adders, for example with wide operands in an area-limited design, or when one operand is a constant whose sums can be computed in advance; it pays off less when timing is tight or multipliers are cheap
+    hints:
+      - Count the multipliers and the adders in your design and in the direct four-product form. What did you trade?
+      - Trace the longest path from an input to an output in each form. When would you still choose four multipliers?
+code_review:
+  - id: three-multipliers
+    point: At most three `*` operators multiply two input-dependent values, and none of them is repeated by a loop, a generate block or a function called more than once
+  - id: signed-arithmetic
+    point: Signed arithmetic is explicit and consistent. Intermediates are declared signed or cast with $signed, and no unsigned operand (an unsigned wire, a part-select or a concatenation, which are unsigned in SystemVerilog) turns an expression unsigned so that a negative value is zero-extended
+  - id: widths-from-w
+    point: Intermediate widths are derived from W (W+1 for the pre-sums, 2W+1 for the products and the outputs), not written for one value of W
+  - id: no-early-truncation
+    point: No value is narrowed before the final result unless the narrowing is provably safe. The pre-sums are not kept at W bits, and the outputs are not formed from 2W-bit products or sums that are then sign-extended
+  - id: combinational
+    point: The logic is purely combinational, with continuous assigns or an always_comb block that assigns every signal on every path, so there is no latch and no clocked element

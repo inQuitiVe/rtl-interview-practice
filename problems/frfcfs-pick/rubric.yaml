@@ -1,0 +1,48 @@
+whiteboard:
+  - id: pick-priority
+    level: must
+    point: The pick serves ready row hits before ready misses and the oldest entry within each group, and never picks an invalid entry or a valid entry that is not ready, whatever its row_hit bit says
+    hints:
+      - Entry A is the oldest, ready and a miss. Entry B is younger, ready and a hit. Entry C is younger still, a hit, but not ready. Which one goes?
+      - Before any age comparison, which input bits decide whether an entry takes part at all, and which decide whether it counts as a hit?
+  - id: age-order
+    level: must
+    point: The relative age of the entries is kept so that the oldest member of any subset (all valid entries, the ready ones, the ready hits) can be found, while entries are allocated into any free slot and leave in any order
+    hints:
+      - Slots are reused in any order, so the index says nothing about age. What do you store to tell which of two entries came first?
+      - Your design must find the oldest of a different subset in every cycle. How does it find the oldest among only the ready hits?
+  - id: starvation-guard
+    level: must
+    point: The starvation guard is complete. Each entry counts the issues that passed it over (a younger entry issued while it waited), a newly allocated entry starts at zero even in a reused slot, and once the oldest entry's count reaches CAP it alone may be picked, so nothing else issues until it can go
+    hints:
+      - The oldest entry is a row miss, and a new ready row hit arrives every cycle. When does the miss go, and what does your design count to decide that?
+      - The oldest entry has been passed over CAP times but is not ready this cycle. May a ready row hit go instead? And what count does a slot hold when it is reused?
+  - id: same-edge
+    level: must
+    point: An allocation and an issue at the same edge leave consistent ages and counts, because every decision uses the state before the edge; the new entry ends up the youngest and is not counted as passed over
+    hints:
+      - At one edge entry 2 is issued and entry 5 is allocated. Whose counts go up, and where does entry 5 stand in the age order afterwards?
+      - Does your update use the age order from before the edge or after it? What might the leftover age information of a slot being reused make your logic believe?
+  - id: cap-tradeoff
+    level: plus
+    point: Explains how CAP trades throughput against worst-case latency, with the mechanism. A small CAP forces old misses out while hits are still waiting, closing rows that must then be reopened (a precharge plus an activate each time); a large CAP lets the oldest request wait for up to about CAP hits served ahead of it
+    hints:
+      - What does the DRAM have to do each time the guard forces a row miss out while row hits are still waiting?
+      - If CAP were very large, how long could the oldest request wait, counted in requests served ahead of it?
+  - id: logic-depth
+    level: plus
+    point: Estimates how the logic depth of the pick grows with DEPTH, for example a tree of about log2(DEPTH) levels of rank comparators, or a wide AND over DEPTH - 1 order bits per entry with an age matrix, and names where the critical path runs
+    hints:
+      - Trace the path from a ready bit to pick_idx. Which part grows when DEPTH doubles?
+      - How many levels of logic does your scheme need to find the oldest of a subset of 8 entries, and of 64?
+code_review:
+  - id: comb-pick
+    point: The pick is pure combinational logic (always_comb or continuous assigns) that gives pick_valid and pick_idx a value on every path, so no latches are inferred
+  - id: masks-first
+    point: ready is masked with the valid bits, and row_hit with valid and ready, before any priority or age comparison, so invalid or not-ready entries cannot win
+  - id: saturating-count
+    point: The bypass counts are sized for CAP and stop at CAP, so they cannot wrap around to a small value
+  - id: reset
+    point: Reset makes every entry invalid, and sequential logic uses non-blocking assignments; counts and age state are either reset or rewritten when a slot is allocated, so nothing from earlier traffic leaks into a new entry
+  - id: parameterized
+    point: Every loop and width follows DEPTH, WIDTH and CAP with no hard-coded sizes, works when DEPTH is not a power of two, and never picks an index of DEPTH or above

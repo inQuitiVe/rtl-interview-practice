@@ -1,0 +1,48 @@
+whiteboard:
+  - id: same-id-order
+    level: must
+    point: Responses with the same ID leave in the order their requests were accepted, even when memory answers them in a different order, and the design treats this as the only ordering constraint, so responses with different IDs are not required to keep any order between them (keeping one global order is allowed, just stricter than needed)
+    hints:
+      - Two requests with ID 2 go to memory, and memory answers the second one first. What does your design do with that answer?
+      - When an answer arrives, what does your design need to know to decide whether it may go upstream now or must wait?
+  - id: reserved-space
+    level: must
+    point: Every outstanding request has a place for its answer reserved from the moment it is accepted, so an answer from memory can always be taken and nothing deadlocks, and new requests stall when no place is free
+    hints:
+      - Memory has no ready signal. Where does an answer go if it arrives while upstream is not taking responses?
+      - When is the storage for an answer claimed, and what does req_ready do once all of it is claimed?
+  - id: slot-lifetime
+    level: must
+    point: Tags are managed correctly through their whole life. A slot is given out when its request is accepted and stays taken until its response is delivered upstream, it is never given to a second request while in use, and every response is delivered exactly once
+    hints:
+      - Memory has answered a request, but upstream has not taken the response yet. Is that slot free?
+      - Follow one slot through request, answer, delivery and reuse. At which edge does it become free, and what must be cleared so the next request in it starts clean?
+  - id: held-response
+    level: must
+    point: A response that has been put on the output stays there with the same ID and data until upstream takes it, even when other answers arrive in the meantime
+    hints:
+      - rsp_valid is 1 and rsp_ready is 0, and a new answer arrives that your selection logic would prefer. What does the output show in the next cycle?
+      - What in your design decides which response is shown, and what keeps that choice fixed until the response is taken?
+  - id: hol-blocking
+    level: plus
+    point: Explains head-of-line blocking, where with one global order a finished answer for ID B waits behind a slow answer for ID A, and how to avoid it, for example with per-ID queues or a per-slot record of whether an older request with the same ID is still undelivered
+    hints:
+      - ID 0's oldest request takes 100 cycles in memory, and ID 1's answers come back quickly. When do ID 1's responses leave your design?
+      - To let ID 1 go ahead, what must you know about each finished answer, and how could you keep that information per slot or per ID?
+  - id: slot-count
+    level: plus
+    point: Sizes the number of slots for throughput, using outstanding requests = throughput x the time each request holds its slot, and explains that with fewer slots the request rate drops to SLOTS divided by that time
+    hints:
+      - Memory takes many cycles to answer. When every slot is in use, what happens to the next request, and what does that do to the request rate?
+      - Suppose each request holds its slot for 60 cycles and you want a new request every 3 cycles. How many requests are in flight at once?
+code_review:
+  - id: free-slot-pick
+    point: The free slot is chosen by a clean priority encoder over the slot state (for example the lowest free index), and req_ready comes from the same state, not from req_valid or any other input
+  - id: free-on-delivery
+    point: A slot's in-use state is cleared only by the delivery of its response, not by memory's answer, and its answered state is cleared when the slot is reused, so an old answer can never be shown for a new request
+  - id: no-ready-loop
+    point: rsp_valid, rsp_id and rsp_data are computed without rsp_ready, so there is no combinational path from rsp_ready to rsp_valid; rsp_ready only enters registered state
+  - id: order-by-request
+    point: Same-ID order is tracked by the order in which requests were accepted (a queue, an age matrix or per-slot older-request bits), not by slot index, since slots are freed and reused in any order
+  - id: reset-slot-state
+    point: Reset clears every slot's control state (in use, answered, ordering information and any held response), so nothing from before the reset is delivered; the ID and data storage needs no reset

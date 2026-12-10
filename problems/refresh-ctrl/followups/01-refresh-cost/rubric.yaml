@@ -1,0 +1,11 @@
+points:
+  - id: overhead
+    point: Derives the overhead as tRFC / tREFI = 350 ns / 7800 ns, about 4.5% of the time in which the rank serves no request, and explains why it grows with density, since a denser device has more rows to refresh, so if the number of REFs per retention period stays the same each REF must refresh more rows, tRFC gets longer, and the same tREFI gives a larger fraction
+  - id: high-temperature
+    point: Explains that hot cells leak their charge faster, so they must be refreshed twice as often, and derives that tREFI halves to 3.9 us while tRFC stays 350 ns, so the overhead doubles to 350 ns / 3900 ns, about 9%
+  - id: hidden-costs
+    point: Explains the costs beyond the time fraction, that every open row must be closed (precharged) before a REF, so the row hits those rows would have given are lost and later requests must activate the rows again, and that a read arriving just after a REF waits up to tRFC = 350 ns, hundreds of controller cycles (for example 350 cycles at 1 GHz), as a latency spike
+  - id: hiding
+    point: Explains how a controller hides refresh and why each way works, by postponing REFs during bursts and pulling them in during idle time within the limits, so the stall falls where no request waits, and by per-bank refresh, where a REF blocks only one bank while the other banks keep serving requests, best given to a bank with no pending requests so that no request waits at all
+  - id: forced-refresh
+    point: Explains that postponing only buys time up to its limit, since a long busy period uses up the allowed postponed refreshes (with MAX_OWED = 8 as in the main problem, after 8 x 7.8 us = 62.4 us of continuous traffic), after which each new interval forces a REF into the middle of the traffic, and latency-sensitive masters see this as rare stalls of a full tRFC

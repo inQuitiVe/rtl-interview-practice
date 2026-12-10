@@ -1,0 +1,6 @@
+id: mux-logic
+title: Logic Gates from a 2:1 Mux
+difficulty: easy
+tags: [combinational, logic]
+suggestedMinutes: 15
+topModule: mux_gates

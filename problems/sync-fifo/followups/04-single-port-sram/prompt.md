@@ -1,0 +1,1 @@
+Now the FIFO is deep, and its storage must be a single-port SRAM: in each cycle the SRAM can do one read or one write, not both. The FIFO must still accept a write and deliver a read in every cycle when both are requested. How do you build it, and what does it cost?

@@ -1,0 +1,1 @@
+The queue grows to 64 entries, and the picker must choose one command in every cycle at 1 GHz, so the whole pick has to fit in one 1 ns cycle. Where is the critical path of your picker, and how would you make it meet timing?

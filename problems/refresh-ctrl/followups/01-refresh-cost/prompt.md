@@ -1,0 +1,1 @@
+Suppose tREFI = 7.8 us and tRFC = 350 ns, and the whole rank can serve no request while a refresh runs. What fraction of the time does refresh take? What changes at high temperature, where the refresh interval halves, and how can a controller hide refresh from the requests?
