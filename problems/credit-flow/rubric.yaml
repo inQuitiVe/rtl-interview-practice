@@ -1,0 +1,48 @@
+whiteboard:
+  - id: credit-count
+    level: must
+    point: The credit count is right at every moment, through reset, words sent, credits returned, and a word sent and a credit returned in the same cycle
+    hints:
+      - A word is sent in the same cycle that a credit comes back. What should the count be after that edge?
+      - Write the next count for each of the four combinations of "a word is sent" and "a credit returns". Does your design give the right value in every one?
+  - id: no-overflow
+    level: must
+    point: A word is never sent without a credit for it, so the receiver's buffer can never overflow, however long words and credits take on the link
+    hints:
+      - The sender has just used its last credit and in_valid stays 1. What stops the next word?
+      - Add up the words in the receiver's buffer and the words still on their way there. Can that ever be more than CREDITS?
+  - id: no-lost-throughput
+    level: must
+    point: The sender accepts a word in every cycle in which it holds a credit, so the flow control itself costs no throughput
+    hints:
+      - The sender holds two credits and in_valid is 1 for two cycles in a row. How many words go out?
+      - Is there any cycle in which your in_ready is 0 although the sender holds a credit?
+  - id: counter-range
+    level: must
+    point: The counter can hold every value the count takes, including the full value CREDITS, for any CREDITS
+    hints:
+      - What is the largest value your count ever holds, and when?
+      - Take CREDITS = 4. How many bits does your counter have, and what does it hold right after reset?
+  - id: credits-for-throughput
+    level: plus
+    point: Relates the number of credits needed for one word per cycle to the round-trip time of the credit loop, and says what throughput fewer credits give
+    hints:
+      - After a credit is used, how many cycles pass before the sender can use it again?
+      - If a credit takes ten cycles to come back, how many words can the sender send in any ten cycles?
+  - id: why-credits
+    level: plus
+    point: Explains why credits suit long or pipelined links better than a ready signal that would have to travel back from the receiver within the cycle
+    hints:
+      - If the link has five register stages each way, when does a sender that watches a plain ready signal learn that the receiver is full?
+      - What would each pipeline stage need so that a ready signal stays correct, and what does a credit need on its way back?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: counter-width
+    point: The counter width is derived from CREDITS so it holds 0 to CREDITS, for example $clog2(CREDITS + 1) bits, and nothing is hard-coded to the default values
+  - id: one-update
+    point: The next count is computed from both events together (a word sent, a credit returned), so an if/else priority cannot lose the case where both happen in the same cycle
+  - id: registered-output
+    point: out_valid and out_data come straight from flip-flops, and out_valid is cleared in every cycle that carries no word, so no word is sent twice
+  - id: reset-scope
+    point: The counter and out_valid are reset; out_data needs no reset because it means nothing while out_valid is 0

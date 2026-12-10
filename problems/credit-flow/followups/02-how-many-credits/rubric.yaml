@@ -1,0 +1,9 @@
+points:
+  - id: count-registers
+    point: Follows one credit around the loop and counts every register it passes, in both directions and inside both ends, one cycle each. A credit used at a rising edge passes credit_tx's output register, the three forward stages, credit_rx's buffer, its credit_out register, the two return stages, and credit_tx's counter, so it can be used again nine rising edges later
+  - id: answer
+    point: Gives the answer CREDITS = 9. With nine credits each credit comes back just in time to be used again, so a word goes through every cycle, while eight credits already leave a gap
+  - id: general-rule
+    point: States the general rule that one word per cycle needs at least as many credits as the round-trip time of the loop in cycles, so every register added anywhere in the loop needs one more credit, and a sender that uses a returning credit at once saves one
+  - id: fewer-credits
+    point: Explains that with fewer credits the throughput is the number of credits divided by the round-trip time, because the sender sends a burst of CREDITS words and then waits for the first credit to come back. CREDITS = 6 gives 6/9 = 2/3 of a word per cycle, and CREDITS = 8 gives 8/9

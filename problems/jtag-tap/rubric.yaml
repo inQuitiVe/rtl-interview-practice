@@ -1,0 +1,42 @@
+whiteboard:
+  - id: transitions
+    level: must
+    point: All 16 states are present and each one has the stated next state for tms = 0 and for tms = 1, with the state moving only at a rising edge of tck according to tms sampled at that edge
+    hints:
+      - Pick any state on your diagram. Does it have one arc for tms = 0 and one for tms = 1, each going where the table says?
+      - Walk the table row by row against your next-state logic, paying attention to the Exit2, Update and Select states. At which edge of tck is tms looked at?
+  - id: async-reset
+    level: must
+    point: The reset is asynchronous, so the controller is in TEST_LOGIC_RESET as soon as trst_n is 0 without waiting for a tck edge, stays there while trst_n is 0 whatever tms does, and the first rising edge after release follows the table
+    hints:
+      - If trst_n falls halfway between two rising edges of tck, when does your state become TEST_LOGIC_RESET?
+      - Does your state register react to trst_n on its own, or does it only look at trst_n when tck rises?
+  - id: state-output
+    level: must
+    point: The state output carries the table's code for the current state and changes only at a rising edge of tck or when trst_n falls, never combinationally with tms
+    hints:
+      - What value is on state while the controller sits in PAUSE_IR?
+      - If tms changes between two rising edges, can anything on your state output change with it?
+  - id: five-ones
+    level: plus
+    point: Explains why five rising edges with tms = 1 reach TEST_LOGIC_RESET from any state (the longest tms = 1 path, from a Capture, Shift or Pause state, takes five edges), and why that matters on a board without a trst_n pin, where tck and tms alone must bring every controller to a known state
+    hints:
+      - Starting from SHIFT_DR, follow only the tms = 1 arcs. How many edges until you reach TEST_LOGIC_RESET?
+      - If a board does not wire trst_n, how could a tester that does not know the current state bring the controller to a known one?
+  - id: glitch-free-enables
+    level: plus
+    point: Explains how the capture, shift and update enables for later registers would be decoded from the state so they cannot glitch when several state bits change at the same edge (for example, registered decodes, or an encoding in which each enable is a single flip-flop)
+    hints:
+      - When the state code changes in several bits at one edge, what can a gate that decodes a single state show for a moment?
+      - Could each enable come straight from a flip-flop, and how would you work out what that flip-flop should hold?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: async-reset
+    point: trst_n is in the sensitivity list of the state register, active low, and sets TEST_LOGIC_RESET
+  - id: named-states
+    point: States are named (an enum or localparams) with the codes from the table, not written as bare numbers in the next-state logic
+  - id: complete-next-state
+    point: The next-state logic covers every state and both tms values and assigns the next state on every path, so no latches are inferred
+  - id: table-shaped
+    point: The next-state logic reads like the table (one case item per state), so each arc can be checked against the statement

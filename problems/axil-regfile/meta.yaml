@@ -1,0 +1,6 @@
+id: axil-regfile
+title: AXI-Lite Register File
+difficulty: hard
+tags: [axi, valid-ready]
+suggestedMinutes: 40
+topModule: axil_regfile

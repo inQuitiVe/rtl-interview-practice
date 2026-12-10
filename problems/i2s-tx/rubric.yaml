@@ -1,0 +1,48 @@
+whiteboard:
+  - id: frame-timing
+    level: must
+    point: bclk and ws give the stated frame from reset on, with bclk low then high for BCLK_DIV cycles each, WIDTH slots with ws = 0 then WIDTH slots with ws = 1, and ws and sd changing only in the cycle in which bclk falls
+    hints:
+      - Draw clk, bclk and ws from reset for BCLK_DIV = 2 and WIDTH = 4. In which clk cycles does ws change?
+      - How does your design know that the coming clk edge is the one at which bclk falls, and how does it know that WIDTH slots of one channel have gone by?
+  - id: one-slot-delay
+    level: must
+    point: Each channel's MSB goes out in the slot right after ws changes, so its LSB goes out in the slot in which ws has already changed, and the right LSB of a frame is sent in slot 0 of the next frame (0 right after reset)
+    hints:
+      - For WIDTH = 4, what does sd carry in each of the eight slots of a frame, and in the slot after them?
+      - Where is the right channel's last bit kept until it goes out, and what goes out in the very first slot after reset?
+  - id: sample-order
+    level: must
+    point: Each accepted sample goes out exactly once, in order, left then right, MSB first, and the frame on the line does not change when a new sample arrives in the middle of it
+    hints:
+      - Which bit of the left sample is on sd in each slot, and what in your design picks it?
+      - A new sample is accepted while a frame is halfway out. Can anything in your design change the bits of the frame still to be sent?
+  - id: flow-control
+    level: must
+    point: Flow control never loses or repeats a sample, with in_ready showing exactly when there is room, a sample offered without room waiting until there is, and a frame for which no sample is waiting sending zeros
+    hints:
+      - One sample is already waiting and another is offered. What should in_ready be, and what happens to the second sample?
+      - The left MSB is due and no sample is waiting. What goes on the line, and can a sample that arrives just then still reach the next frame?
+  - id: bclk-rate
+    level: plus
+    point: Relates the rates, one frame per stereo sample and 2*WIDTH bclk periods per frame, so bclk runs at 2*WIDTH times the sample rate and clk at 2*BCLK_DIV times bclk
+    hints:
+      - For 48 kHz stereo audio with WIDTH = 16, how fast must bclk run?
+      - How many bclk periods does one stereo sample take, and how many clk cycles is one bclk period?
+  - id: word-length
+    level: plus
+    point: Explains why MSB first with the one-slot delay lets a transmitter and a receiver with different word lengths still work together, since both count from the ws change, so the receiver gets the MSBs and keeps the top bits or fills with zeros at the same scale
+    hints:
+      - A transmitter sends 24-bit samples to a receiver that keeps 16 bits per channel. Which 16 bits does the receiver keep?
+      - What would that receiver end up with if the bits came LSB first instead?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: registered-outputs
+    point: bclk, ws and sd come straight from flip-flops, so the clock and data that leave the chip cannot glitch
+  - id: one-slot-strobe
+    point: One condition marks the clk edge at which bclk falls, and ws, sd, the slot count and the sample take all update on it, so they cannot drift apart
+  - id: param-sizing
+    point: The divider and slot counters are sized from BCLK_DIV and WIDTH (for example with $clog2), BCLK_DIV = 1 works, and nothing is hard-coded to 16 or 2
+  - id: reset-scope
+    point: Reset clears the divider, bclk, ws, sd, the slot count and the waiting flag; the waiting sample's data registers need no reset because they are only read while a sample is waiting

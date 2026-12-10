@@ -1,0 +1,6 @@
+id: spi-master
+title: SPI Master
+difficulty: medium
+tags: [serial, protocol]
+suggestedMinutes: 30
+topModule: spi_master

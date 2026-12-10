@@ -1,0 +1,11 @@
+points:
+  - id: msb-first-from-ws
+    point: Explains that both ends count from the ws change, so the first bits any receiver takes are the transmitter's MSBs, whatever the two word lengths
+  - id: case-a-top-bits
+    point: Receiver A keeps the top 16 bits of the 24-bit sample and drops the 8 LSBs, so it gets the same value at the same full scale with less resolution (the sample shifted right by 8, sign kept)
+  - id: case-b-zero-fill
+    point: Receiver B gets the 24 bits followed by 8 zeros, so it gets the same value at the same full scale with nothing lost (the sample times 256 as a 32-bit number)
+  - id: lsb-first-breaks
+    point: Explains that if the bits came LSB first, a length mismatch would change the value's scale instead, since a shorter receiver would lose the MSBs and the sign and a longer one would place the sample too low
+  - id: one-slot-delay
+    point: Explains that the one-slot delay gives the receiver one slot after the ws change before the MSB arrives

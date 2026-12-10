@@ -1,0 +1,9 @@
+points:
+  - id: synchronized
+    point: One approach passes sclk, cs_n and mosi through synchronizers into the clk domain and detects the sclk edges there. It needs clk to be several times faster than sclk, because each sclk edge is only seen after the synchronizer delay, every high and low phase of sclk must last long enough to be seen, and the next miso bit must be driven before the master's next sampling edge
+  - id: sclk-clocked
+    point: Another approach clocks the shift register directly with sclk (with cs_n as its reset or enable) and moves the finished word into the clk domain through a safe crossing, for example a flag synchronized into clk and raised when cs_n rises or the last bit arrives, with the word held stable until clk has taken it
+  - id: miso-deadline
+    point: Names the miso deadline as a limit on the sclk rate. After the falling edge of sclk the slave's next bit must reach the master before the master samples at the next rising edge, half an sclk period later. In a synchronized design the synchronizer, the edge detection and the output register use a few clk cycles of that half period, and the output and board delays use more
+  - id: cs-resync
+    point: cs_n high resets the bit count and the shift state, so a transfer cut short (for example by a master reset or a glitch on sclk) cannot shift every later word out of alignment

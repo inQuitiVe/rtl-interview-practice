@@ -1,0 +1,6 @@
+id: credit-flow
+title: Credit-Based Flow Control
+difficulty: medium
+tags: [flow-control, valid-ready]
+suggestedMinutes: 25
+topModule: credit_tx

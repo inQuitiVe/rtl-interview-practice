@@ -1,0 +1,1 @@
+The register file must now be a full AXI4 slave: it has to accept bursts of up to 16 beats, transaction IDs, and several outstanding transactions in each direction. What has to change in your design, and why?

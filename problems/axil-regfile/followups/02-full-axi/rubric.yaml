@@ -1,0 +1,9 @@
+points:
+  - id: burst-addressing
+    point: Generates an address for every beat of a burst from the start address, the burst length, the beat size and the burst type (fixed, incrementing or wrapping), and handles the last-beat signals that mark the final data beat of a burst
+  - id: ids-ordering
+    point: Every response carries the ID of the transaction it answers, and responses for transactions with the same ID come back in the order those transactions were issued
+  - id: outstanding-queues
+    point: Keeps several transactions in flight by storing each accepted request (its address, burst parameters and ID) in queues for writes and for reads, so new requests can be taken while earlier ones are still being served or answered, and stops accepting requests when the queues are full
+  - id: response-count
+    point: Sends one B response per write burst, after its last data beat, but one R beat for every data word of a read burst

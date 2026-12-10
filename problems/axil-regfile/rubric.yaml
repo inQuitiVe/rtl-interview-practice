@@ -1,0 +1,48 @@
+whiteboard:
+  - id: aw-w-independent
+    level: must
+    point: The write address and the write data are taken independently, in either order, in the same cycle or many cycles apart, and the register is written only once both halves of the same write have arrived
+    hints:
+      - The master offers the write data ten cycles before the address. What does your design do with the data in the meantime?
+      - If your design takes one half of a write before the other, where is that half kept, and what tells the design that both halves are present?
+  - id: response-timing-hold
+    level: must
+    point: A B or R response is raised only after the transfers it answers have happened, and once raised it keeps its valid and its payload unchanged until the master takes it
+    hints:
+      - Relative to the rising edges where the AW and W transfers happen, in which cycle can bvalid first be 1?
+      - rready stays 0 for ten cycles while a write changes the register being read. What does rdata show during those cycles?
+  - id: strobes-decode-errors
+    level: must
+    point: Only the byte lanes enabled by wstrb change, the register index comes from the address with its two low bits ignored, and an unmapped index changes no register and is answered with SLVERR (reads return 0)
+    hints:
+      - A write with wstrb = 4'b0100 arrives. Which bits of the register change?
+      - Which address bits pick the register, and what happens to a write whose index is N_REGS or more?
+  - id: no-blocking
+    level: must
+    point: Reads and writes progress independently, so a waiting B response cannot stop reads, a waiting R response cannot stop writes, and no order or timing of the valids and readies leaves the module stuck
+    hints:
+      - The master holds bready at 0 after a write and then issues a read. Does your read path still answer?
+      - For each of your ready and valid outputs, list what it waits for. Is there any timing of the inputs where both sides wait on each other?
+  - id: throughput
+    level: plus
+    point: Identifies what limits throughput in the design (for example holding slots that free up one cycle late, or a response that must leave before the next request is taken) and explains how to accept a new write and a new read every cycle
+    hints:
+      - With bready held at 1 and a new write offered every cycle, how many writes does your design finish in ten cycles?
+      - In the cycle a B response is taken, could your design already take the next write's address and data?
+  - id: full-axi4
+    level: plus
+    point: Explains what a full AXI4 slave adds, such as bursts with an address for every beat, transaction IDs on the responses, and several outstanding transactions that must be stored
+    hints:
+      - If the master sends one address for sixteen data words, what does the slave now have to work out?
+      - Two reads with different IDs are outstanding. What must each response carry, and what must the slave remember?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: transfer-signals
+    point: Each channel's transfer is recognised as valid and ready both 1 at a rising edge, in one clearly named place, and state changes only on real transfers
+  - id: stable-responses
+    point: bvalid, bresp, rvalid, rdata and rresp come from registers that change only when a new response is loaded or the current one is taken, not from logic that follows the register array
+  - id: parameterized-decode
+    point: The register index and the mapped/unmapped test are derived from ADDR_WIDTH and N_REGS, with no hard-coded widths or register counts
+  - id: reset-scope
+    point: Control state (holding flags, bvalid, rvalid) and the registers are reset, since the registers must read 0 after reset; captured addresses and data need no reset, and the choice is deliberate

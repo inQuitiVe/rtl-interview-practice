@@ -1,0 +1,3 @@
+type: code
+title: Instruction and data registers
+topModule: jtag_tap_regs

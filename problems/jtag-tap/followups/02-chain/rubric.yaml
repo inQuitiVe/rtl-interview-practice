@@ -1,0 +1,9 @@
+points:
+  - id: falling-edge-tdo
+    point: Explains that tdo changes at the falling edge while the next chip samples it at the rising edge, so the value is settled half a tck period before and after that sampling edge, which absorbs clock skew between chips and the board delay instead of creating a hold race at the shared edge
+  - id: others-in-bypass
+    point: To access one chip, every other chip is given the BYPASS instruction, so each of them adds only a single bit to the data path (reading IDCODEs right after reset, when every chip selects IDCODE, by shifting 32 bits per chip is also acceptable, but BYPASS is what keeps general accesses short)
+  - id: chain-length
+    point: Counts the scan lengths correctly, with a DR scan of a k-bit register in one chip and m other chips in BYPASS shifting k + m bits, and an IR scan shifting the sum of the IR lengths of all chips, since every chip's IR is in the chain
+  - id: lockstep
+    point: Notes that all chips move through the same states at the same edges because they share tck and tms, so they capture, shift, pause and update together, and an IR or DR scan always runs through every chip at once

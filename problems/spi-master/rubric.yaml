@@ -1,0 +1,48 @@
+whiteboard:
+  - id: sclk-timing
+    level: must
+    point: sclk idles at 0 and, once a transfer starts, stays 0 for CLK_DIV cycles, then makes exactly WIDTH pulses whose high and low phases each last exactly CLK_DIV cycles, for any CLK_DIV including 1
+    hints:
+      - With WIDTH = 2 and CLK_DIV = 2, draw sclk cycle by cycle from the start edge until cs_n rises. How many cycles does each part take?
+      - When your design ends a phase of sclk, how many cycles has that phase lasted, and how does it know that the pulse it just finished was the last one?
+  - id: mosi-bits
+    level: must
+    point: mosi shows the captured tx_data most significant bit first, from the cycle after the start edge, and changes only in the cycles in which sclk falls, so every bit is steady when the slave samples it at the rising edge of sclk
+    hints:
+      - In mode 0, at which edge of sclk does the slave read mosi, and what must mosi not do around that edge?
+      - With tx_data = 8'b1000_0001, which bit is on mosi during each pulse, and in which cycle does each change happen?
+  - id: miso-capture
+    level: must
+    point: Each miso bit is taken while the slave holds it steady around a rising edge of sclk, and the WIDTH bits land in rx_data with the first one received in bit WIDTH-1
+    hints:
+      - When does the slave change miso, and which clk edges does that leave for reading each bit safely?
+      - After a transfer, in which bit of rx_data is the first bit you received, and in which the last?
+  - id: framing
+    level: must
+    point: cs_n is low for the whole transfer including the lead-in and the tail, busy matches it, done is 1 for exactly one cycle right after the tail, a start while busy is ignored, and a start in the done cycle begins the next transfer
+    hints:
+      - Sketch cs_n, busy and done around the end of a transfer. In which cycle does each of them change?
+      - start stays at 1 through a whole transfer and beyond. What does your design do with it in the middle of the transfer, and what in the done cycle?
+  - id: one-count
+    level: plus
+    point: The sclk phases, the bit count and the end of the frame are timed by one counting scheme, or by a state machine that keeps them consistent, so they cannot drift apart
+    hints:
+      - How many counters does your design have, and what keeps them in step with each other?
+      - Could the sclk edges, the mosi changes, the miso samples and the end of the frame all be decoded from a single count?
+  - id: late-miso
+    level: plus
+    point: Explains that at a high sclk rate the miso bit comes back late, after sclk travels to the slave, the slave's clock-to-output delay and the trip back, and that sampling later in the allowed window, up to the clk edge that ends the high phase, leaves more time for it
+    hints:
+      - After your sclk falls, which delays pass before the slave's next bit reaches your input flip-flop?
+      - Which clk edges in the allowed window could you sample at, and how much time does each one leave for that bit to arrive?
+code_review:
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments
+  - id: parameterized
+    point: Counter widths and compare values are derived from WIDTH and CLK_DIV (for example with $clog2), CLK_DIV = 1 works without a zero-width counter, and nothing is hard-coded to 8
+  - id: glitch-free-outputs
+    point: sclk, cs_n and mosi come straight from flip-flops or from state only, so the slave never sees a glitch on them
+  - id: data-registers
+    point: tx_data is captured into a register at the start edge, and the receive register changes only at the sampling points, so rx_data keeps its word after done
+  - id: reset-scope
+    point: Reset returns the control state to idle (cs_n = 1, sclk = 0, busy = 0, done = 0); the data registers need no reset
