@@ -26,6 +26,9 @@ pre { background: #f0f0ec; padding: 0.6rem; border-radius: 6px; overflow: auto; 
 .topbar nav { display: flex; gap: 1rem; margin-left: auto; }
 .topbar a { color: var(--muted); text-decoration: none; }
 .topbar a.active { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.topbar .grader { flex-direction: row; align-items: center; gap: 0.4rem; }
+.topbar .grader select { padding: 0.15rem 0.3rem; font-size: 0.85rem; color: var(--text); }
+.topbar .grader-error { color: var(--bad); font-size: 0.8rem; max-width: 22rem; }
 main { padding: 1.2rem; }
 
 button { font: inherit; padding: 0.4rem 0.9rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }

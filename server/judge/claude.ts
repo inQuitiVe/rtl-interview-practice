@@ -64,7 +64,12 @@ function parseEnvelope(stdout: string): Record<string, unknown> | undefined {
   }
 }
 
-function logCall(s: Settings, entry: { at: string; stage: string; ok: boolean; durationMs: number; errorKind?: ClaudeErrorKind }) {
+export interface CallLogEntry {
+  at: string; stage: string; provider: 'claude' | 'codex'; model: string | null; ok: boolean; durationMs: number; errorKind?: ClaudeErrorKind;
+}
+
+/** Appends one line per AI call (either provider) to logs/ai-calls.jsonl. */
+export function logCall(s: Settings, entry: CallLogEntry) {
   try {
     mkdirSync(s.logsDir, { recursive: true });
     appendFileSync(join(s.logsDir, 'ai-calls.jsonl'), JSON.stringify(entry) + '\n');
@@ -112,12 +117,12 @@ export async function callClaude<T>(o: ClaudeCallOptions, s: Settings): Promise<
     });
     const data = await invoke<T>(o, s, cwd, images);
     const durationMs = Date.now() - start;
-    logCall(s, { at: new Date(start).toISOString(), stage: o.stage, ok: true, durationMs });
+    logCall(s, { at: new Date(start).toISOString(), stage: o.stage, provider: 'claude', model: s.model, ok: true, durationMs });
     return { data, durationMs };
   } catch (err) {
     // Anything that is not a ClaudeError is a local setup failure (temp dir, image copy): the call never started.
     const kind = err instanceof ClaudeError ? err.kind : 'spawn';
-    logCall(s, { at: new Date(start).toISOString(), stage: o.stage, ok: false, durationMs: Date.now() - start, errorKind: kind });
+    logCall(s, { at: new Date(start).toISOString(), stage: o.stage, provider: 'claude', model: s.model, ok: false, durationMs: Date.now() - start, errorKind: kind });
     throw err instanceof ClaudeError ? err : new ClaudeError(kind, err instanceof Error ? err.message : String(err));
   } finally {
     if (ownDir) rmSync(ownDir, { recursive: true, force: true });

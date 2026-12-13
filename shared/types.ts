@@ -61,4 +61,14 @@ export interface SessionSummary {
 export interface Settings {
   claudeCommand: string; model: string | null; claudeTimeoutMs: number; simBuildTimeoutMs: number;
   simRunTimeoutMs: number; port: number; problemsDir: string; sessionsDir: string; logsDir: string;
+  /** The codex CLI, for Codex graders. */
+  codexCommand: string;
+  /** Where the grader chosen in the top bar is remembered (git-ignored). */
+  graderFile: string;
 }
+
+/** Which AI grades: a Claude model through `claude -p`, or a Codex model through `codex exec`. */
+export type GraderProvider = 'claude' | 'codex';
+export interface GraderChoice { provider: GraderProvider; model: string }
+export interface GraderModel extends GraderChoice { label: string }
+export interface GraderInfo { current: GraderChoice; models: GraderModel[] }

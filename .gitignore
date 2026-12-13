@@ -6,3 +6,4 @@ node_modules/
 web/dist/
 .superpowers/
 *.log
+/config/grader.local.json

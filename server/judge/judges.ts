@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { CodeReviewResult, DiscussionResult, Problem, Settings, WhiteboardJudgeResult } from '../../shared/types.ts';
-import { callClaude } from './claude.ts';
+import type { CodeReviewResult, DiscussionResult, GraderChoice, Problem, Settings, WhiteboardJudgeResult } from '../../shared/types.ts';
+import { callClaude, type ClaudeCallOptions } from './claude.ts';
+import { callCodex } from './codex.ts';
 import { codeReviewSchema, discussionSchema, whiteboardSchema } from './schemas.ts';
 
 export interface Judge {
@@ -23,11 +24,18 @@ function writeResult(path: string, data: unknown): void {
   writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
 }
 
+/** One AI call on the given grader: `claude -p` or `codex exec`, same options, same errors. */
+export function callModel<T>(o: ClaudeCallOptions, s: Settings, choice: GraderChoice): Promise<{ data: T; durationMs: number }> {
+  return choice.provider === 'codex' ? callCodex<T>(o, s, choice.model) : callClaude<T>(o, { ...s, model: choice.model });
+}
+
 /**
- * Judges backed by `claude -p`. Each call runs in its own temp dir (callClaude's default) rather
- * than the session dir: same answer, a fraction of the tokens (docs/notes/toolchain-findings.md).
+ * Judges backed by the grader chosen in the top bar, read afresh at every call. Each call runs in
+ * its own temp dir rather than the session dir: same answer, a fraction of the tokens
+ * (docs/notes/toolchain-findings.md).
  */
-export function createClaudeJudge(s: Settings): Judge {
+export function createJudge(s: Settings, grader: () => GraderChoice): Judge {
+  const call = <T>(o: ClaudeCallOptions) => callModel<T>(o, s, grader());
   return {
     async whiteboard(i) {
       const points = i.problem.rubric.whiteboard.map((w) => `- ${w.id} (${w.level}): ${w.point}`).join('\n');
@@ -39,9 +47,8 @@ export function createClaudeJudge(s: Settings): Judge {
         block('tradeoffs', i.tradeoffs),
         block('diagram_text', i.sceneText),
       ].join('\n\n');
-      const { data } = await callClaude<WhiteboardJudgeResult>(
+      const { data } = await call<WhiteboardJudgeResult>(
         { stage: 'whiteboard', systemPrompt: systemPrompt('whiteboard'), userPrompt, schema: whiteboardSchema, imagePaths: [i.pngPath] },
-        s,
       );
       writeResult(join(i.sessionDir, `ai-whiteboard-r${i.round}.json`), data);
       return data;
@@ -55,9 +62,8 @@ export function createClaudeJudge(s: Settings): Judge {
         block('lint_warnings', i.lintWarnings.length ? i.lintWarnings.join('\n') : '(none)'),
         block('rtl', i.rtlCode),
       ].join('\n\n');
-      const { data } = await callClaude<CodeReviewResult>(
+      const { data } = await call<CodeReviewResult>(
         { stage: 'code-review', systemPrompt: systemPrompt('code-review'), userPrompt, schema: codeReviewSchema },
-        s,
       );
       writeResult(join(i.sessionDir, 'ai-code-review.json'), data);
       return data;
@@ -72,9 +78,8 @@ export function createClaudeJudge(s: Settings): Judge {
         block('reference_points', f.points.map((p) => `- ${p.id}: ${p.point}`).join('\n')),
         block('candidate_answer', i.answer),
       ].join('\n\n');
-      const { data } = await callClaude<DiscussionResult>(
+      const { data } = await call<DiscussionResult>(
         { stage: 'discussion', systemPrompt: systemPrompt('discussion'), userPrompt, schema: discussionSchema },
-        s,
       );
       writeResult(join(i.sessionDir, followupDirName(i.followupIndex), 'ai-discussion.json'), data);
       return data;

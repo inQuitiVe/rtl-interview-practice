@@ -1,4 +1,4 @@
-import type { ProblemSummary, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
+import type { GraderChoice, GraderInfo, ProblemSummary, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -11,11 +11,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'DELETE', url: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown): Promise<T> {
+  const hasBody = method === 'POST' || method === 'PUT';
   const res = await fetch(url, {
     method,
-    headers: method === 'POST' ? { 'content-type': 'application/json' } : undefined,
-    body: method === 'POST' ? JSON.stringify(body ?? {}) : undefined,
+    headers: hasBody ? { 'content-type': 'application/json' } : undefined,
+    body: hasBody ? JSON.stringify(body ?? {}) : undefined,
   });
   const text = await res.text();
   let data: unknown;
@@ -61,6 +62,9 @@ export const api = {
   giveUp: (id: string, phase: string) => request<SessionView>('POST', `${s(id)}/give-up`, { phase }),
   runReview: (id: string) => request<SessionView>('POST', `${s(id)}/review`),
   submitFollowup: (id: string, index: number, body: FollowupBody) => request<{ view: SessionView; sim?: SimResult }>('POST', `${s(id)}/followups/${index}`, body),
+  /** The grader model for AI calls, and the models on offer. */
+  grader: () => request<GraderInfo>('GET', '/api/grader'),
+  chooseGrader: (choice: GraderChoice) => request<GraderInfo>('PUT', '/api/grader', choice),
   /** URL of a session file such as "sim-attempt-2.vcd" or "followup-01/sim-attempt-1.vcd". */
   fileUrl: (id: string, rel: string) => `${s(id)}/files/${rel.split('/').map(encodeURIComponent).join('/')}`,
 };

@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { HOST, buildApp } from '../../server/app.ts';
 import { loadSettings } from '../../server/config.ts';
 import { ClaudeError } from '../../server/judge/claude.ts';
+import { createGraderStore } from '../../server/judge/grader.ts';
 import { loadProblem } from '../../server/problems/bank.ts';
 import { BusyError, NotFoundError, PhaseError, ValidationError, createEngine, type Engine } from '../../server/sessions/engine.ts';
 
@@ -182,5 +183,54 @@ describe('HTTP API', () => {
     expect((await web.inject('/history')).body).toContain('APP');
     expect((await web.inject('/api/nope')).statusCode).toBe(404);
     await web.close();
+  });
+});
+
+describe('grader API', () => {
+  let gapp: FastifyInstance;
+  let file: string;
+  beforeEach(() => {
+    file = join(mkdtempSync(join(tmpdir(), 'api-grader-')), 'grader.local.json');
+    const store = createGraderStore({ ...loadSettings(), model: 'sonnet', codexCommand: 'tests/fixtures/fake-codex.mjs', graderFile: file });
+    gapp = buildApp(engine, { grader: store });
+  });
+  afterEach(async () => {
+    await gapp.close();
+  });
+  const put = (payload: object) => gapp.inject({ method: 'PUT', url: '/api/grader', payload });
+
+  it('GET /api/grader returns current and models', async () => {
+    const res = await gapp.inject('/api/grader');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().current).toEqual({ provider: 'claude', model: 'sonnet' });
+    expect(res.json().models).toEqual(expect.arrayContaining([
+      { provider: 'claude', model: 'opus', label: 'Opus' },
+      { provider: 'codex', model: 'gpt-test-luna', label: 'GPT-Test-Luna' },
+    ]));
+  });
+
+  it('PUT /api/grader saves a listed model', async () => {
+    const res = await put({ provider: 'codex', model: 'gpt-test-luna' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().current).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
+    expect((await gapp.inject('/api/grader')).json().current).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
+  });
+
+  it('PUT /api/grader rejects an unlisted model with 400', async () => {
+    const res = await put({ provider: 'codex', model: 'gpt-nope' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toContain('gpt-nope');
+    expect((await gapp.inject('/api/grader')).json().current).toEqual({ provider: 'claude', model: 'sonnet' });
+  });
+
+  it('PUT /api/grader validates the body', async () => {
+    expect((await put({ provider: 'gemini', model: 'x' })).statusCode).toBe(400);
+    expect((await put({ provider: 'claude' })).statusCode).toBe(400);
+  });
+
+  it('a request from another site cannot change the grader', async () => {
+    const res = await gapp.inject({ method: 'PUT', url: '/api/grader', payload: { provider: 'claude', model: 'opus' }, headers: { origin: 'https://evil.example' } });
+    expect(res.statusCode).toBe(403);
   });
 });

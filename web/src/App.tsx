@@ -1,4 +1,5 @@
 import { NavLink, Route, Routes } from 'react-router-dom';
+import { GraderSelect } from './components/GraderSelect.tsx';
 import { HistoryPage } from './pages/HistoryPage.tsx';
 import { ProblemListPage } from './pages/ProblemListPage.tsx';
 import { SessionPage } from './pages/SessionPage.tsx';
@@ -13,6 +14,7 @@ export function App() {
           <NavLink to="/" end>Problems</NavLink>
           <NavLink to="/history">History</NavLink>
         </nav>
+        <GraderSelect />
       </header>
       <main>
         <Routes>

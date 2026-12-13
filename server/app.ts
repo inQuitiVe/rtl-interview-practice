@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
+import type { GraderChoice } from '../shared/types.ts';
 import { ClaudeError } from './judge/claude.ts';
+import { GraderChoiceError, type GraderStore } from './judge/grader.ts';
 import { BusyError, NotFoundError, PhaseError, ValidationError, type Engine } from './sessions/engine.ts';
 
 /** The server only ever listens on loopback: it runs local tools (verilator, claude) for one person. */
@@ -44,7 +46,7 @@ function isLoopbackOrigin(origin: string): boolean {
 }
 
 function statusOf(err: unknown): number {
-  if (err instanceof ValidationError) return 400;
+  if (err instanceof ValidationError || err instanceof GraderChoiceError) return 400;
   if (err instanceof NotFoundError) return 404;
   if (err instanceof PhaseError || err instanceof BusyError) return 409;
   if (err instanceof ClaudeError) return 502;
@@ -52,7 +54,7 @@ function statusOf(err: unknown): number {
   return typeof code === 'number' && code >= 400 && code < 500 ? code : 500;
 }
 
-export function buildApp(engine: Engine, opts: { staticDir?: string } = {}): FastifyInstance {
+export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: GraderStore } = {}): FastifyInstance {
   const app = Fastify({ bodyLimit: BODY_LIMIT, ajv: { customOptions: { coerceTypes: false } } });
   // Only JSON bodies: a cross-site form can send text/plain without a CORS preflight.
   app.removeContentTypeParser('text/plain');
@@ -106,6 +108,17 @@ export function buildApp(engine: Engine, opts: { staticDir?: string } = {}): Fas
     },
     async (req) => engine.submitFollowup(req.params.id, Number(req.params.index), req.body),
   );
+
+  const grader = opts.grader;
+  if (grader) {
+    // The grader chosen in the top bar; it applies to the next AI call of any session.
+    app.get('/api/grader', async () => grader.info());
+    app.put<{ Body: GraderChoice }>(
+      '/api/grader',
+      { schema: body({ provider: { type: 'string', enum: ['claude', 'codex'] }, model: { type: 'string', minLength: 1 } }, ['provider', 'model']) },
+      async (req) => grader.choose({ provider: req.body.provider, model: req.body.model }),
+    );
+  }
 
   const sendFile = (reply: FastifyReply, id: string, sub: string | undefined, name: string) => {
     if (!FILE_NAME.test(name) || (sub !== undefined && !FOLLOWUP_DIR.test(sub))) return reply.code(400).send({ error: 'Invalid file name' });

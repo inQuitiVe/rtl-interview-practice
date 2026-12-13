@@ -3,7 +3,8 @@
 // and writes the result file. It never changes state.json.
 import { resolve } from 'node:path';
 import { loadSettings } from '../server/config.ts';
-import { createClaudeJudge } from '../server/judge/judges.ts';
+import { createGraderStore } from '../server/judge/grader.ts';
+import { createJudge } from '../server/judge/judges.ts';
 import { regrade } from '../server/judge/regrade.ts';
 
 const [sessionDir, stage] = process.argv.slice(2);
@@ -12,8 +13,10 @@ if (!sessionDir || !stage) {
   process.exit(2);
 }
 const settings = loadSettings();
+// Re-grades with the grader chosen in the top bar.
+const grader = createGraderStore(settings);
 try {
-  const result = await regrade(resolve(sessionDir), stage, settings, createClaudeJudge(settings));
+  const result = await regrade(resolve(sessionDir), stage, settings, createJudge(settings, () => grader.current()));
   console.log(JSON.stringify(result, null, 2));
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
