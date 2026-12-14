@@ -189,6 +189,19 @@ describe('session record: runs and follow-ups', () => {
     ]);
   });
 
+  it('gives the question of a follow-up once it is answered', async () => {
+    await eng.submitWhiteboard(id, wbInput);
+    await eng.submitRtl(id, 'GOOD');
+    await eng.runReview(id);
+    expect(eng.record(id).followups[0]).not.toHaveProperty('question');
+    await eng.submitFollowup(id, 0, { code: 'GOOD2' });
+    await eng.submitFollowup(id, 1, { answer: 'my answer' });
+    const [code, talk] = eng.record(id).followups;
+    expect(code).toMatchObject({ question: { title: 'Count to five', prompt: problem.followups[0].prompt } });
+    expect(talk).toMatchObject({ question: { title: problem.followups[1].title, prompt: problem.followups[1].prompt } });
+    expect(problem.followups[1].prompt).toContain('MINI-FOLLOWUP-TALK-PROMPT');
+  });
+
   it('unknown session is NotFoundError', () => expect(() => eng.record('nope')).toThrow(NotFoundError));
 });
 

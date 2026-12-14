@@ -1,5 +1,6 @@
 import type { RoundOutcome, RunRecord, RunSummary } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { Markdown } from '../lib/markdown.tsx';
 import { useRecord } from '../lib/useRecord.ts';
 import { WhiteboardSheet } from './WhiteboardSheet.tsx';
 
@@ -30,25 +31,23 @@ export function roundLabel(o: RoundOutcome): string {
   }
 }
 
-function Runs({ sessionId, runs }: { sessionId: string; runs: RunRecord[] }) {
-  if (runs.length === 0) return <p className="muted">No testbench runs.</p>;
+/** The last testbench run of a code phase: its result, code, and log and waveform links. */
+function LastRun({ sessionId, runs }: { sessionId: string; runs: RunRecord[] }) {
+  const r = runs.at(-1);
+  if (!r) return <p className="muted">No testbench runs.</p>;
   return (
-    <>
-      {runs.map((r) => (
-        <details key={r.file} className="record-item">
-          <summary>{`Run ${r.attempt} · ${runLabel(r.result)}`}</summary>
-          {r.code !== undefined ? <pre className="record-code">{r.code}</pre> : <p className="muted">Code file missing.</p>}
-          {(r.log || r.vcd) && (
-            <p className="record-links">
-              {r.log && (
-                <a href={api.fileUrl(sessionId, r.log)} target="_blank" rel="noopener noreferrer">Log</a>
-              )}
-              {r.vcd && <a href={api.fileUrl(sessionId, r.vcd)}>Waveform</a>}
-            </p>
+    <div className="record-item">
+      <p className="record-head">{`Run ${r.attempt} · ${runLabel(r.result)}`}</p>
+      {r.code !== undefined ? <pre className="record-code">{r.code}</pre> : <p className="muted">Code file missing.</p>}
+      {(r.log || r.vcd) && (
+        <p className="record-links">
+          {r.log && (
+            <a href={api.fileUrl(sessionId, r.log)} target="_blank" rel="noopener noreferrer">Log</a>
           )}
-        </details>
-      ))}
-    </>
+          {r.vcd && <a href={api.fileUrl(sessionId, r.vcd)}>Waveform</a>}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -64,9 +63,10 @@ const List = ({ title, items }: { title: string; items: string[] }) =>
     </>
   ) : null;
 
-/** Everything the user produced in a session, each round and run collapsed: the whiteboard rounds, the testbench runs, the follow-ups. */
+/** What the user ended a session with: the last whiteboard round, the last testbench run, and each follow-up with its question once answered. */
 export function SessionRecord({ sessionId }: { sessionId: string }) {
   const { record, error } = useRecord(sessionId);
+  const lastRound = record?.whiteboard.at(-1);
   return (
     <section className="record">
       <h2>Record</h2>
@@ -77,25 +77,31 @@ export function SessionRecord({ sessionId }: { sessionId: string }) {
       ) : (
         <>
           <h3>Whiteboard</h3>
-          {record.whiteboard.length === 0 && <p className="muted">No whiteboard was submitted.</p>}
-          {record.whiteboard.map((w) => (
-            <details key={w.round} className="record-item">
-              <summary>{`Round ${w.round} · ${roundLabel(w.outcome)}`}</summary>
-              <WhiteboardSheet sessionId={sessionId} round={w} />
-              {w.outcome.kind === 'hints' && <List title="Hints shown after this round" items={w.outcome.hints} />}
-              {w.outcome.kind === 'revealed' && <List title="Points revealed" items={w.outcome.points} />}
-            </details>
-          ))}
+          {lastRound ? (
+            <div className="record-item">
+              <p className="record-head">{`Round ${lastRound.round} · ${roundLabel(lastRound.outcome)}`}</p>
+              <WhiteboardSheet sessionId={sessionId} round={lastRound} />
+              {lastRound.outcome.kind === 'hints' && <List title="Hints shown after this round" items={lastRound.outcome.hints} />}
+              {lastRound.outcome.kind === 'revealed' && <List title="Points revealed" items={lastRound.outcome.points} />}
+            </div>
+          ) : (
+            <p className="muted">No whiteboard was submitted.</p>
+          )}
 
           <h3>RTL</h3>
-          <Runs sessionId={sessionId} runs={record.rtl} />
+          <LastRun sessionId={sessionId} runs={record.rtl} />
 
           {record.followups.map((f) => (
             <div key={f.index}>
-              <h3>{`Follow-up ${f.index + 1} (${f.type})`}</h3>
+              <h3>{`Follow-up ${f.index + 1} (${f.type})${f.question ? `: ${f.question.title}` : ''}`}</h3>
+              {f.question && (
+                <div className="prompt">
+                  <Markdown text={f.question.prompt} />
+                </div>
+              )}
               {f.type === 'code' ? (
                 <>
-                  <Runs sessionId={sessionId} runs={f.runs} />
+                  <LastRun sessionId={sessionId} runs={f.runs} />
                   {f.notes?.trim() && (
                     <>
                       <h4>Design notes</h4>

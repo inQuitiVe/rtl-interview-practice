@@ -124,13 +124,18 @@ function reachedFollowups(state: SessionState): number {
 export function buildRecord(dir: string, state: SessionState, problem: Problem): SessionRecord {
   const followups = state.followups.slice(0, reachedFollowups(state)).map((f, index): FollowupRecord => {
     const sub = followupDirName(index);
+    const asked = problem.followups[index];
+    let rec: FollowupRecord;
     if (f.type === 'code') {
-      const rec: FollowupRecord = { index, type: 'code', runs: runs(dir, sub, f.attempts, f.lastPassingFile) };
+      rec = { index, type: 'code', runs: runs(dir, sub, f.attempts, f.lastPassingFile) };
       if (f.notes !== undefined) rec.notes = f.notes;
-      return rec;
+    } else {
+      const answer = readText(join(dir, sub, 'answer.md'));
+      rec = answer !== undefined ? { index, type: 'discussion', answer } : { index, type: 'discussion' };
     }
-    const answer = readText(join(dir, sub, 'answer.md'));
-    return answer !== undefined ? { index, type: 'discussion', answer } : { index, type: 'discussion' };
+    const answered = rec.type === 'code' ? rec.runs.length > 0 : !!rec.answer?.trim();
+    if (answered && asked) rec.question = { title: asked.title, prompt: asked.prompt };
+    return rec;
   });
   return {
     whiteboard: whiteboardRounds(dir, state, problem),

@@ -1,5 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen } from '@testing-library/react';
 import type { SessionRecord as Record, RoundOutcome } from '../../shared/types.ts';
 import { api } from '../../web/src/api.ts';
 import { SessionRecord, roundLabel, runLabel } from '../../web/src/components/SessionRecord.tsx';
@@ -15,13 +14,18 @@ const record: Record = {
     { attempt: 2, file: 'rtl-attempt-2.sv', code: 'GOOD', result: { status: 'pass', passed: 1, total: 1 }, log: 'sim-attempt-2.log', vcd: 'sim-attempt-2.vcd' },
   ],
   followups: [
-    { index: 0, type: 'code', notes: 'my notes', runs: [{ attempt: 1, file: 'followup-01/rtl-attempt-1.sv', code: 'FU-CODE', result: { status: 'pass', passed: 2, total: 2 } }] },
-    { index: 1, type: 'discussion', answer: 'my answer' },
+    {
+      index: 0, type: 'code', notes: 'my notes', question: { title: 'Count to five', prompt: 'CODE-PROMPT text' },
+      runs: [
+        { attempt: 1, file: 'followup-01/rtl-attempt-1.sv', code: 'FU-OLD', result: { status: 'fail', passed: 1, total: 2 } },
+        { attempt: 2, file: 'followup-01/rtl-attempt-2.sv', code: 'FU-CODE', result: { status: 'pass', passed: 2, total: 2 } },
+      ],
+    },
+    { index: 1, type: 'discussion', answer: 'my answer', question: { title: 'Parameterize it', prompt: 'TALK-PROMPT text' } },
     { index: 2, type: 'discussion' },
   ],
 };
 
-const summary = (text: string) => screen.getByText(text, { selector: 'summary' });
 afterEach(() => vi.restoreAllMocks());
 
 describe('Record labels', () => {
@@ -44,31 +48,45 @@ describe('Record labels', () => {
 });
 
 describe('SessionRecord', () => {
-  it('lists every round, run and follow-up answer, collapsed', async () => {
+  it('shows only the last round and the last run, open', async () => {
     vi.spyOn(api, 'record').mockResolvedValue(record);
     render(<SessionRecord sessionId={ID} />);
     expect(await screen.findByRole('heading', { name: 'Record' })).toBeTruthy();
-    for (const s of ['Round 1 · Hints shown', 'Round 2 · Passed', 'Run 1 · 1 of 1 tests failed', 'Run 2 · Passed (1/1)']) expect(summary(s)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Follow-up 1 (code)' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Follow-up 2 (discussion)' })).toBeTruthy();
-    document.querySelectorAll('details').forEach((d) => expect(d.open).toBe(false));
+    expect(screen.getByText('Round 2 · Passed')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Whiteboard, round 2' })).toBeTruthy();
+    expect(screen.getByText('PORTS-2')).toBeTruthy();
+    expect(screen.queryByText(/Round 1/)).toBeNull();
+    expect(screen.queryByText('PORTS-1')).toBeNull();
+    expect(screen.queryByText('HINT-ONE')).toBeNull();
 
-    await userEvent.click(summary('Round 1 · Hints shown'));
-    const round1 = summary('Round 1 · Hints shown').parentElement!;
-    expect(within(round1).getByText('HINT-ONE')).toBeTruthy();
-    expect(within(round1).getByRole('img', { name: 'Whiteboard, round 1' })).toBeTruthy();
+    expect(screen.getByText('Run 2 · Passed (1/1)')).toBeTruthy();
+    expect(screen.getByText('GOOD')).toBeTruthy();
+    expect(screen.queryByText('BAD')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Log' }).getAttribute('href')).toMatch(/\/files\/sim-attempt-2\.log$/);
+    expect(screen.getByRole('link', { name: 'Waveform' }).getAttribute('href')).toMatch(/\/files\/sim-attempt-2\.vcd$/);
+    expect(document.querySelectorAll('details')).toHaveLength(0);
+  });
 
-    const run1 = summary('Run 1 · 1 of 1 tests failed').parentElement!;
-    expect(within(run1).getByText('BAD')).toBeTruthy();
-    expect(within(run1).getByRole('link', { name: 'Log' }).getAttribute('href')).toMatch(/\/files\/sim-attempt-1\.log$/);
-    expect(within(run1).queryByRole('link', { name: 'Waveform' })).toBeNull();
-    const run2 = summary('Run 2 · Passed (1/1)').parentElement!;
-    expect(within(run2).getByRole('link', { name: 'Waveform' }).getAttribute('href')).toMatch(/\/files\/sim-attempt-2\.vcd$/);
+  it('shows the hints that followed the last round', async () => {
+    vi.spyOn(api, 'record').mockResolvedValue({ ...record, whiteboard: [record.whiteboard[0]] });
+    render(<SessionRecord sessionId={ID} />);
+    expect(await screen.findByText('Round 1 · Hints shown')).toBeTruthy();
+    expect(screen.getByText('HINT-ONE')).toBeTruthy();
+  });
 
-    expect(summary('Run 1 · Passed (2/2)')).toBeTruthy();
+  it('shows each answered follow-up with its question, and its last run', async () => {
+    vi.spyOn(api, 'record').mockResolvedValue(record);
+    render(<SessionRecord sessionId={ID} />);
+    expect(await screen.findByRole('heading', { name: 'Follow-up 1 (code): Count to five' })).toBeTruthy();
+    expect(screen.getByText('CODE-PROMPT text')).toBeTruthy();
+    expect(screen.getByText('Run 2 · Passed (2/2)')).toBeTruthy();
     expect(screen.getByText('FU-CODE')).toBeTruthy();
+    expect(screen.queryByText('FU-OLD')).toBeNull();
     expect(screen.getByText('my notes')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Follow-up 2 (discussion): Parameterize it' })).toBeTruthy();
+    expect(screen.getByText('TALK-PROMPT text')).toBeTruthy();
     expect(screen.getByText('my answer')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Follow-up 3 (discussion)' })).toBeTruthy();
     expect(screen.getByText('No answer.')).toBeTruthy();
   });
 
@@ -76,7 +94,7 @@ describe('SessionRecord', () => {
     vi.spyOn(api, 'record').mockResolvedValue({ ...record, rtl: [{ attempt: 1, file: 'rtl-attempt-1.sv' }] });
     render(<SessionRecord sessionId={ID} />);
     expect(await screen.findByText('Code file missing.')).toBeTruthy();
-    expect(summary('Run 1 · No saved result')).toBeTruthy();
+    expect(screen.getByText('Run 1 · No saved result')).toBeTruthy();
   });
 
   it('shows the error when the record cannot load', async () => {

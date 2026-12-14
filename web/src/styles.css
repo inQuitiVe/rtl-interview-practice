@@ -135,10 +135,9 @@ button:not(.secondary) kbd { background: transparent; border-color: rgba(255, 25
 .wb-sheet h4 { margin: 0.9rem 0 0.3rem; }
 .whiteboard-page .wb-sheet { max-width: 1100px; }
 
-/* Record on the summary page: one collapsed box per whiteboard round and testbench run */
-.record-item { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem 0.8rem; margin: 0.4rem 0; }
-.record-item summary { cursor: pointer; font-weight: 500; }
-.record-item[open] summary { margin-bottom: 0.6rem; }
+/* Record on the summary page: the last whiteboard round and the last testbench run of each code phase */
+.record-item { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 0.6rem 0.9rem; margin: 0.4rem 0; }
+.record-head { margin: 0 0 0.6rem; font-weight: 500; }
 .record-item pre.record-code { max-height: 36rem; }
 .record-links { display: flex; gap: 1rem; }
 .record { margin-top: 2rem; padding-top: 1rem; border-top: 2px solid var(--border); }

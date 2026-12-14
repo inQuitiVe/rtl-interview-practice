@@ -69,9 +69,11 @@ export interface WhiteboardRoundRecord { round: number; image?: string; ports: s
 export interface RunSummary { status: SimStatus; passed: number; total: number }
 /** One testbench run. Paths are relative to the session folder; `result` is absent when none was saved or readable. */
 export interface RunRecord { attempt: number; file: string; code?: string; result?: RunSummary; log?: string; vcd?: string }
+/** A follow-up's question; the record carries it only once the follow-up was answered. */
+export interface FollowupQuestion { title: string; prompt: string }
 export type FollowupRecord =
-  | { index: number; type: 'code'; runs: RunRecord[]; notes?: string }
-  | { index: number; type: 'discussion'; answer?: string };
+  | { index: number; type: 'code'; runs: RunRecord[]; notes?: string; question?: FollowupQuestion }
+  | { index: number; type: 'discussion'; answer?: string; question?: FollowupQuestion };
 /** The user's own work in a session and the hints they were shown; nothing that is hidden during practice. */
 export interface SessionRecord { whiteboard: WhiteboardRoundRecord[]; rtl: RunRecord[]; followups: FollowupRecord[] }
 
