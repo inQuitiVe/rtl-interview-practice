@@ -58,6 +58,23 @@ export interface SessionSummary {
   totalActiveMs: number; whiteboardRounds: number; rtlAttempts: number; flags: string[];
 }
 
+/** What followed a graded whiteboard round, replayed from its saved AI result. */
+export type RoundOutcome =
+  | { kind: 'passed' }
+  | { kind: 'hints'; hints: string[]; appealed: boolean }
+  | { kind: 'revealed'; points: string[] }
+  | { kind: 'unknown' };
+/** One graded whiteboard round. `image` is a session file name, absent if the file is gone. */
+export interface WhiteboardRoundRecord { round: number; image?: string; ports: string; tradeoffs: string; outcome: RoundOutcome }
+export interface RunSummary { status: SimStatus; passed: number; total: number }
+/** One testbench run. Paths are relative to the session folder; `result` is absent when none was saved or readable. */
+export interface RunRecord { attempt: number; file: string; code?: string; result?: RunSummary; log?: string; vcd?: string }
+export type FollowupRecord =
+  | { index: number; type: 'code'; runs: RunRecord[]; notes?: string }
+  | { index: number; type: 'discussion'; answer?: string };
+/** The user's own work in a session and the hints they were shown; nothing that is hidden during practice. */
+export interface SessionRecord { whiteboard: WhiteboardRoundRecord[]; rtl: RunRecord[]; followups: FollowupRecord[] }
+
 export interface Settings {
   claudeCommand: string; model: string | null; claudeTimeoutMs: number; simBuildTimeoutMs: number;
   simRunTimeoutMs: number; port: number; problemsDir: string; sessionsDir: string; logsDir: string;

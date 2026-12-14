@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { SessionView } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { SessionRecord } from '../components/SessionRecord.tsx';
 import { SummaryView } from '../components/SummaryView.tsx';
 
 export function SummaryPage() {
@@ -31,6 +32,7 @@ export function SummaryPage() {
     <section className="summary-page">
       <h1>{title}: summary</h1>
       <SummaryView view={view} />
+      <SessionRecord sessionId={id} />
       <p className="actions">
         <Link to="/">Problems</Link>
         <Link to="/history">History</Link>

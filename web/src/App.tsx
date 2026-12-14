@@ -4,6 +4,7 @@ import { HistoryPage } from './pages/HistoryPage.tsx';
 import { ProblemListPage } from './pages/ProblemListPage.tsx';
 import { SessionPage } from './pages/SessionPage.tsx';
 import { SummaryPage } from './pages/SummaryPage.tsx';
+import { WhiteboardPage } from './pages/WhiteboardPage.tsx';
 
 export function App() {
   return (
@@ -21,6 +22,7 @@ export function App() {
           <Route path="/" element={<ProblemListPage />} />
           <Route path="/session/:id" element={<SessionPage />} />
           <Route path="/session/:id/summary" element={<SummaryPage />} />
+          <Route path="/session/:id/whiteboard" element={<WhiteboardPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>

@@ -89,6 +89,7 @@ export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: Gr
     { schema: body({ pngBase64: str, scene: {}, ports: str, tradeoffs: str }, ['pngBase64', 'ports', 'tradeoffs']) },
     async (req) => engine.submitWhiteboard(req.params.id, req.body),
   );
+  app.get<IdParams>('/api/sessions/:id/record', async (req) => engine.record(req.params.id));
   app.post<IdParams>('/api/sessions/:id/heartbeat', async (req) => engine.heartbeat(req.params.id));
   app.post<IdParams>('/api/sessions/:id/appeal', async (req) => engine.appeal(req.params.id));
   app.post<IdParams & { Body: { phase: string } }>('/api/sessions/:id/give-up', { schema: body({ phase: str }, ['phase']) }, async (req) =>

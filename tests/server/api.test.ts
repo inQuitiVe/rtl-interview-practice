@@ -175,6 +175,17 @@ describe('HTTP API', () => {
     expect(list.json()[0]).toMatchObject({ id, problemId: 'mini' });
   });
 
+  it('GET /api/sessions/:id/record returns the work so far and nothing hidden; an unknown session is 404', async () => {
+    const id: string = (await post('/api/sessions', { problemId: 'mini' })).json().state.id;
+    await post(`/api/sessions/${id}/whiteboard`, { pngBase64: PNG, scene: { elements: [] }, ports: 'p', tradeoffs: 't' });
+    await post(`/api/sessions/${id}/rtl`, { code: 'module dummy; endmodule' });
+    const rec = await app.inject(`/api/sessions/${id}/record`);
+    expect(rec.statusCode).toBe(200);
+    expect(rec.json()).toMatchObject({ whiteboard: [{ round: 1, ports: 'p', tradeoffs: 't' }], rtl: [{ attempt: 1, code: 'module dummy; endmodule' }] });
+    expect(rec.body).not.toContain('SECRET-OBSERVATION');
+    expect((await app.inject('/api/sessions/nope/record')).statusCode).toBe(404);
+  });
+
   it('serves the built web app with a fallback to index.html', async () => {
     const dist = mkdtempSync(join(tmpdir(), 'dist-'));
     writeFileSync(join(dist, 'index.html'), '<html>APP</html>');

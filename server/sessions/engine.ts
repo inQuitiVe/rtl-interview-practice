@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import type {
-  FollowupState, PhaseKey, Problem, ProblemSummary, SessionState, SessionSummary, SessionView, Settings, SimResult, TodayPicks,
+  FollowupState, PhaseKey, Problem, ProblemSummary, SessionRecord, SessionState, SessionSummary, SessionView, Settings, SimResult, TodayPicks,
 } from '../../shared/types.ts';
 import { toPublicProblem } from '../problems/bank.ts';
 import { followupDirName, type Judge } from '../judge/judges.ts';
@@ -10,6 +10,7 @@ import type { SimOptions } from '../sim/verilator.ts';
 import { applyGateResult } from './gate.ts';
 import { scorePhases } from './scoring.ts';
 import { clockEnd, loadPresence, markSeen } from './presence.ts';
+import { buildRecord } from './record.ts';
 import { createSessionDir, listStateDirs, loadState, saveState } from './store.ts';
 import { computeTimes } from './timer.ts';
 import { pickToday } from './today.ts';
@@ -41,6 +42,8 @@ export interface Engine {
   giveUp(id: string, phase: string): Promise<SessionView>;
   submitFollowup(id: string, index: number, i: { code?: string; answer?: string; notes?: string }): Promise<{ view: SessionView; sim?: SimResult }>;
   latestWhiteboard(id: string): { scene: unknown; ports: string; tradeoffs: string } | null;
+  /** The user's work so far: graded whiteboard rounds, testbench runs, follow-ups reached. NotFoundError for an unknown id. */
+  record(id: string): SessionRecord;
   listProblems(): ProblemSummary[];
   /** The banner picks: a never-tried problem (stable for the local day) and the weakest earlier result to review. */
   today(): TodayPicks;
@@ -139,6 +142,7 @@ export function createEngine(d: EngineDeps): Engine {
     writeFileSync(rtlFile, code);
     const sim = await d.simulate({ rtlFiles: [rtlFile], tbDir, workDir: work, buildTimeoutMs: s.simBuildTimeoutMs, runTimeoutMs: s.simRunTimeoutMs });
     writeFileSync(join(work, `sim-attempt-${attempt}.log`), sim.log);
+    writeFileSync(join(work, `sim-attempt-${attempt}.json`), JSON.stringify({ status: sim.status, tests: sim.tests }));
     if (sim.vcdPath && existsSync(sim.vcdPath)) {
       renameSync(sim.vcdPath, join(work, `sim-attempt-${attempt}.vcd`));
       sim.vcdPath = rel(`sim-attempt-${attempt}.vcd`);
@@ -368,6 +372,11 @@ export function createEngine(d: EngineDeps): Engine {
       const scenePath = join(dir, `whiteboard-r${round}.excalidraw`);
       const scene: unknown = existsSync(scenePath) ? JSON.parse(readFileSync(scenePath, 'utf8')) : null;
       return { scene, ports: fields.ports, tradeoffs: fields.tradeoffs };
+    },
+
+    record(id) {
+      const { dir, state, problem } = load(id);
+      return buildRecord(dir, state, problem);
     },
 
     listProblems() {

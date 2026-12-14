@@ -8,6 +8,7 @@ import { PhaseTimer } from '../components/PhaseTimer.tsx';
 import { ReviewPhase, ReviewResult } from '../components/ReviewPhase.tsx';
 import { RtlPhase } from '../components/RtlPhase.tsx';
 import { WhiteboardPhase } from '../components/WhiteboardPhase.tsx';
+import { WhiteboardReference } from '../components/WhiteboardReference.tsx';
 import { Markdown } from '../lib/markdown.tsx';
 
 export function SessionPage() {
@@ -19,11 +20,17 @@ export function SessionPage() {
   const [lastSim, setLastSim] = useState<SimResult | null>(null);
   // A result the server has already moved past (review, finished follow-up), kept on screen until "Continue".
   const [ack, setAck] = useState<{ kind: 'review' } | FollowupAck | null>(null);
+  // The left column after the whiteboard phase: the problem statement or the submitted whiteboard.
+  const [tab, setTab] = useState<'problem' | 'whiteboard'>('problem');
+  // Once opened, the whiteboard stays mounted (hidden behind Problem), so its record loads only once.
+  const [whiteboardOpened, setWhiteboardOpened] = useState(false);
 
   useEffect(() => {
     setView(null);
     setError(null);
     setAck(null);
+    setTab('problem');
+    setWhiteboardOpened(false);
     api.getSession(id).then(setView, (e: Error) => setError(e.message));
   }, [id]);
 
@@ -98,7 +105,30 @@ export function SessionPage() {
         <p className="muted">
           <span className={`badge ${meta.difficulty}`}>{meta.difficulty}</span> {meta.tags.join(', ')} · suggested {meta.suggestedMinutes} min
         </p>
-        <Markdown text={statement} />
+        {phase === 'whiteboard' ? (
+          <Markdown text={statement} />
+        ) : (
+          <>
+            <div className="tabs" role="tablist" aria-label="Reference">
+              {(['problem', 'whiteboard'] as const).map((t) => (
+                <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="reference-panel" onClick={() => {
+                    setTab(t);
+                    if (t === 'whiteboard') setWhiteboardOpened(true);
+                  }}>
+                  {t === 'problem' ? 'Problem' : 'Whiteboard'}
+                </button>
+              ))}
+            </div>
+            <div role="tabpanel" id="reference-panel" aria-labelledby={`tab-${tab}`}>
+              {tab === 'problem' && <Markdown text={statement} />}
+              {whiteboardOpened && (
+                <div hidden={tab !== 'whiteboard'}>
+                  <WhiteboardReference sessionId={id} />
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </aside>
       <section className="work">
         <PhaseTimer view={view} waiting={waiting} />

@@ -1,4 +1,4 @@
-import type { GraderChoice, GraderInfo, ProblemSummary, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
+import type { GraderChoice, GraderInfo, ProblemSummary, SessionRecord, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -53,6 +53,8 @@ export const api = {
       throw e;
     }
   },
+  /** The user's work in a session: graded whiteboard rounds, testbench runs and follow-up answers. */
+  record: (id: string) => request<SessionRecord>('GET', `${s(id)}/record`),
   submitWhiteboard: (id: string, body: WhiteboardBody) => request<SessionView>('POST', `${s(id)}/whiteboard`, body),
   /** Sign of life from the open session page; `away` is true when the gap since the last one was recorded as time away. */
   heartbeat: (id: string) => request<{ away: boolean }>('POST', `${s(id)}/heartbeat`),
