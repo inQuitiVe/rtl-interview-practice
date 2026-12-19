@@ -1,0 +1,9 @@
+points:
+  - id: sta-clocks
+    point: Describes the clocks that reach clk_out, for example as one generated clock per source at the mux output, and declares the clocks behind the mux exclusive of each other (for example with set_clock_groups), so the tool does not time paths between them in the downstream logic; or times one mode at a time with case analysis on sel
+  - id: control-paths
+    point: Handles the switch's own paths, noting that with related clocks the cross enables are real half-cycle paths that must meet timing, while with unrelated clocks the paths into the synchronizers are asynchronous, so they are cut or given a max-delay limit, and the synchronizer flip-flops are kept close together and marked as synchronizers
+  - id: gating-checks
+    point: Treats the AND gates as clock gating, so the tool checks that each enable changes only while its clock is low, which the falling-edge flip-flops are there to satisfy, and prefers library clock-gating cells or a dedicated glitch-free mux cell to loose gates, with the output kept on a balanced clock tree
+  - id: scan
+    point: For scan test, adds a test-mode bypass so a test clock drives the downstream logic directly, keeps the switch's own flip-flops controllable or out of the scan chains, and handles the falling-edge flip-flops in scan (chain order, lockup latches) so the tester sees a predictable clock

@@ -1,0 +1,1 @@
+Your clock switch goes into a real chip. How do you describe it to static timing analysis, both the clocks that reach `clk_out` and the switch's own control paths? And what does the switch need so the chip can be scan tested?

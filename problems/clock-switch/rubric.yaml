@@ -1,0 +1,48 @@
+whiteboard:
+  - id: change-while-low
+    level: must
+    point: Each clock is gated by its own enable that changes only while that clock is low, for example a flip-flop on that clock's falling edge, so a gated clock never starts or stops in the middle of a high phase
+    hints:
+      - clk0 is high and its enable drops at that moment. What does clk_out do?
+      - On which edge of clk0 can its enable change without cutting a pulse short?
+  - id: break-before-make
+    level: must
+    point: The new clock is enabled only after the old one has been turned off, because each enable's input also requires the other enable to be off, so the two gated clocks are never on at the same time
+    hints:
+      - sel goes from 1 to 0. If en0 turns on before en1 turns off, what does clk_out look like?
+      - What should the clk0 side know about the clk1 side before it lets clk0 through?
+  - id: clean-output
+    level: must
+    point: clk_out is the OR of the two gated clocks and nothing else, with both enables off in reset, so clk_out is 0 in reset
+    hints:
+      - Draw clk_out from en0, en1, clk0 and clk1. Is any other signal on the clock path?
+      - What are en0 and en1 during reset, and what does that give clk_out?
+  - id: plain-mux
+    level: plus
+    point: Explains why a plain mux glitches when sel changes while either clock is high, with a timing diagram of the runt or merged pulse
+    hints:
+      - Draw clk_out = sel ? clk1 : clk0 when sel changes while clk0 is high and clk1 is low.
+      - And when clk0 is low but clk1 is high?
+  - id: switch-latency
+    level: plus
+    point: Works out how long a switch takes, roughly up to one period of the old clock to turn it off plus about one and a half periods of the new clock before its first full pulse, and that clk_out stays low in between
+    hints:
+      - After sel changes, when does the old enable turn off at the latest?
+      - After that, how long until the new clock's first full pulse?
+  - id: unrelated-clocks
+    level: plus
+    point: Notes that this design relies on the clocks being related; with unrelated clocks, sel and each cross enable need a synchronizer in the receiving clock domain
+    hints:
+      - Why is it safe for the clk1 side to sample en0 directly here?
+      - What could happen to that sample if clk1 had no fixed relation to clk0?
+code_review:
+  - id: falling-edge-enables
+    point: Each enable is a flip-flop on the falling edge of the clock it gates, or a latch that is open only while that clock is low
+  - id: handshake
+    point: Each enable's next value requires the other enable to be off, so the enables can never be on together
+  - id: clean-clock-path
+    point: clk_out is (clk0 & en0) | (clk1 & en1) with no other signal, such as sel, on the clock path
+  - id: reset-scope
+    point: Both enables are reset to off, so clk_out is 0 in reset
+  - id: nonblocking
+    point: Sequential logic uses non-blocking assignments; combinational logic uses continuous assigns or blocking assignments

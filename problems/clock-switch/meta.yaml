@@ -1,0 +1,6 @@
+id: clock-switch
+title: Glitch-Free Clock Switch
+difficulty: medium
+tags: [clocking]
+suggestedMinutes: 30
+topModule: clk_switch

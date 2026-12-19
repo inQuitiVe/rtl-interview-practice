@@ -1,0 +1,7 @@
+points:
+  - id: why-stuck
+    point: Explains that the old side's enable, and the synchronizer flip-flops in front of it, can only change on edges of the old clock, so with that clock stopped the old enable stays on, and the new side waits for it to turn off forever
+  - id: force-off
+    point: Turns the old side off without its clock, for example with a clock-loss detector run by a clock that is still running (the new clock or a free-running reference) that counts cycles without an edge of the old clock and then asynchronously clears the old side's enable and synchronizer flip-flops, after which the new side's handshake completes
+  - id: risks
+    point: Names the risks of the fix, such as a false detection on a clock that is only slow or paused (which cuts a pulse short or lets two clocks overlap), the detection threshold having to exceed the slowest legal period, a clock that stopped high leaving clk_out stuck high so that the forced clear makes a falling edge at an arbitrary moment, and the forced clear needing a clean release

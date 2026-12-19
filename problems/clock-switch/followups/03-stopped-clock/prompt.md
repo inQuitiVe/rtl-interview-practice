@@ -1,0 +1,1 @@
+In the field, the clock you are switching away from sometimes stops: its oscillator fails and it sits low. Software notices and moves `sel` to the other clock, but `clk_out` then stays low forever. Why does your switch hang? Change the design so it can still move to the healthy clock, and say what can go wrong with your fix.
