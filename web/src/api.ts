@@ -1,4 +1,4 @@
-import type { GraderChoice, GraderInfo, ProblemSummary, SessionRecord, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
+import type { GraderChoice, GraderInfo, NoteContent, NoteLint, NoteSummary, NoteUpdate, NoteVersionResult, ProblemSummary, SessionRecord, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -33,11 +33,20 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string
 }
 
 const s = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
+const n = (slug: string) => `/api/notes/${encodeURIComponent(slug)}`;
 
 export interface WhiteboardBody { pngBase64: string; scene: unknown; ports: string; tradeoffs: string }
 export interface FollowupBody { code?: string; answer?: string; notes?: string }
 
 export const api = {
+  listNotes: () => request<NoteSummary[]>('GET', '/api/notes'),
+  createNote: (title: string, category: string) => request<{ slug: string }>('POST', '/api/notes', { title, category }),
+  getNote: (slug: string) => request<NoteContent>('GET', n(slug)),
+  /** Autosave: only the fields given are written. */
+  saveNote: (slug: string, patch: NoteUpdate) => request<{ updated: string }>('PUT', n(slug), patch),
+  lintNote: (slug: string, code: string) => request<NoteLint>('POST', `${n(slug)}/lint`, { code }),
+  /** Commits the note (and pushes when the repo is on main). */
+  saveNoteVersion: (slug: string, pngBase64: string) => request<NoteVersionResult>('POST', `${n(slug)}/versions`, { pngBase64 }),
   listProblems: () => request<ProblemSummary[]>('GET', '/api/problems'),
   today: () => request<TodayPicks>('GET', '/api/today'),
   listSessions: () => request<SessionSummary[]>('GET', '/api/sessions'),

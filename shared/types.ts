@@ -84,6 +84,8 @@ export interface Settings {
   codexCommand: string;
   /** Where the grader chosen in the top bar is remembered (git-ignored). */
   graderFile: string;
+  /** Free notes, one folder per note (tracked in git). */
+  notesDir: string;
 }
 
 /** Which AI grades: a Claude model through `claude -p`, or a Codex model through `codex exec`. */
@@ -91,3 +93,11 @@ export type GraderProvider = 'claude' | 'codex';
 export interface GraderChoice { provider: GraderProvider; model: string }
 export interface GraderModel extends GraderChoice { label: string }
 export interface GraderInfo { current: GraderChoice; models: GraderModel[] }
+
+/** A free note: a drawing and a piece of code kept together (notes/<slug>/). */
+export interface NoteMeta { title: string; category: string; tags: string[]; created: string; updated: string }
+export interface NoteSummary { slug: string; title: string; category: string; tags: string[]; updated: string }
+export interface NoteContent { meta: NoteMeta; note: string; scene: string; code: string }
+export interface NoteUpdate { title?: string; category?: string; tags?: string[]; note?: string; scene?: string; code?: string }
+export interface NoteLint { errors: string[]; warnings: string[] }
+export interface NoteVersionResult { committed: boolean; commit?: string; branch: string; pushed: boolean; pushError?: string }

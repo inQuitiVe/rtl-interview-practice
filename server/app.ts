@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs';
 import { extname } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply } from 'fastify';
-import type { GraderChoice } from '../shared/types.ts';
+import type { GraderChoice, NoteLint, NoteUpdate } from '../shared/types.ts';
 import { ClaudeError } from './judge/claude.ts';
 import { GraderChoiceError, type GraderStore } from './judge/grader.ts';
+import { createLock } from './notes/lock.ts';
+import { SLUG, type NotesStore } from './notes/store.ts';
+import { RepoStateError, type Versioner } from './notes/versions.ts';
 import { BusyError, NotFoundError, PhaseError, ValidationError, type Engine } from './sessions/engine.ts';
 
 /** The server only ever listens on loopback: it runs local tools (verilator, claude) for one person. */
@@ -48,13 +51,16 @@ function isLoopbackOrigin(origin: string): boolean {
 function statusOf(err: unknown): number {
   if (err instanceof ValidationError || err instanceof GraderChoiceError) return 400;
   if (err instanceof NotFoundError) return 404;
-  if (err instanceof PhaseError || err instanceof BusyError) return 409;
+  if (err instanceof PhaseError || err instanceof BusyError || err instanceof RepoStateError) return 409;
   if (err instanceof ClaudeError) return 502;
   const code = (err as FastifyError).statusCode;
   return typeof code === 'number' && code >= 400 && code < 500 ? code : 500;
 }
 
-export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: GraderStore } = {}): FastifyInstance {
+/** Free notes: the folder store, git versions, and a lint of a code string. */
+export interface NotesDeps { store: NotesStore; versioner: Versioner; lint: (code: string) => Promise<NoteLint> }
+
+export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: GraderStore; notes?: NotesDeps } = {}): FastifyInstance {
   const app = Fastify({ bodyLimit: BODY_LIMIT, ajv: { customOptions: { coerceTypes: false } } });
   // Only JSON bodies: a cross-site form can send text/plain without a CORS preflight.
   app.removeContentTypeParser('text/plain');
@@ -119,6 +125,39 @@ export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: Gr
       { schema: body({ provider: { type: 'string', enum: ['claude', 'codex'] }, model: { type: 'string', minLength: 1 } }, ['provider', 'model']) },
       async (req) => grader.choose({ provider: req.body.provider, model: req.body.model }),
     );
+  }
+
+  const notes = opts.notes;
+  if (notes) {
+    // Autosaves and versions run one at a time, so a version never commits half of an autosave.
+    const lock = createLock();
+    type SlugParams = { Params: { slug: string } };
+    const slugOf = (slug: string): string => {
+      if (!SLUG.test(slug)) throw new ValidationError('Invalid note name');
+      return slug;
+    };
+    app.get('/api/notes', async () => notes.store.list());
+    app.post<{ Body: { title: string; category: string } }>('/api/notes', { schema: body({ title: str, category: str }, ['title', 'category']) }, async (req) =>
+      notes.store.create(req.body),
+    );
+    app.get<SlugParams>('/api/notes/:slug', async (req) => notes.store.read(slugOf(req.params.slug)));
+    app.put<SlugParams & { Body: NoteUpdate }>(
+      '/api/notes/:slug',
+      { schema: body({ title: str, category: str, tags: { type: 'array', items: str }, note: str, scene: str, code: str }, []) },
+      async (req) => {
+        const slug = slugOf(req.params.slug);
+        return lock(() => notes.store.update(slug, req.body));
+      },
+    );
+    app.post<SlugParams & { Body: { code: string } }>('/api/notes/:slug/lint', { schema: body({ code: str }, ['code']) }, async (req) => {
+      notes.store.read(slugOf(req.params.slug));
+      return notes.lint(req.body.code);
+    });
+    app.post<SlugParams & { Body: { pngBase64: string } }>('/api/notes/:slug/versions', { schema: body({ pngBase64: str }, ['pngBase64']) }, async (req) => {
+      const slug = slugOf(req.params.slug);
+      notes.store.read(slug);
+      return lock(() => notes.versioner.save(slug, req.body.pngBase64));
+    });
   }
 
   const sendFile = (reply: FastifyReply, id: string, sub: string | undefined, name: string) => {

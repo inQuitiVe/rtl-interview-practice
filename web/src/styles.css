@@ -142,3 +142,23 @@ button:not(.secondary) kbd { background: transparent; border-color: rgba(255, 25
 .record-links { display: flex; gap: 1rem; }
 .record { margin-top: 2rem; padding-top: 1rem; border-top: 2px solid var(--border); }
 .record > h2 { font-size: 1.3rem; }
+
+/* Free notes */
+.note-new { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin: 1rem 0 1.5rem; }
+.note-new label, .note-filter { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
+.note-new .error { flex-basis: 100%; margin: 0; }
+.note-filter { margin-bottom: 1rem; max-width: 220px; }
+.note-page { display: flex; flex-direction: column; gap: 0.75rem; }
+.note-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.note-head label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
+.note-head .note-title { flex: 1 1 280px; }
+.note-head .note-title input { font-size: 1.1rem; font-weight: 600; }
+.note-tag-error { align-self: center; font-size: 0.85rem; }
+.note-actions { display: flex; align-items: center; gap: 0.5rem; margin-left: auto; }
+.note-version { margin: 0; }
+.note-text { display: flex; flex-direction: column; gap: 0.4rem; }
+.note-text-tabs { display: flex; gap: 0.3rem; }
+.note-text textarea { width: 100%; box-sizing: border-box; font-family: inherit; }
+.note-preview { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 0.5rem 1rem; }
+.note-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+@media (max-width: 1100px) { .note-work { grid-template-columns: 1fr; } }

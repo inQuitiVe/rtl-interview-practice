@@ -1,7 +1,7 @@
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runSimulation, runLint } from '../../server/sim/verilator.ts';
+import { runSimulation, runLint, lintSource } from '../../server/sim/verilator.ts';
 
 const opts = (rtl: string) => ({
   rtlFiles: [`tests/fixtures/sim/${rtl}`],
@@ -44,5 +44,34 @@ describe('runLint', () => {
   it('reports warnings only for the bad file', async () => {
     expect(await runLint(['tests/fixtures/sim/lintwarn.sv'], 'dummy')).not.toHaveLength(0);
     expect(await runLint(['tests/fixtures/sim/good.sv'], 'dummy')).toEqual([]);
+  });
+});
+
+describe('lintSource', () => {
+  it('a clean module has no errors or warnings', async () => {
+    expect(await lintSource(readFileSync('tests/fixtures/sim/good.sv', 'utf8'))).toEqual({ errors: [], warnings: [] });
+  });
+
+  it('a syntax error is reported as an error', async () => {
+    const r = await lintSource('module m(input logic a);\n  assign = ;\nendmodule\n');
+    expect(r.errors.length).toBeGreaterThan(0);
+    expect(r.errors[0]).toMatch(/^%Error: code\.sv:2:/);
+    expect(r.errors.join('\n')).not.toContain('note-lint-');
+  });
+
+  it('warnings come without the exiting line', async () => {
+    const r = await lintSource(readFileSync('tests/fixtures/sim/lintwarn.sv', 'utf8'));
+    expect(r.warnings.length).toBeGreaterThan(0);
+    expect(r.errors.some((e) => /Exiting due to/.test(e))).toBe(false);
+  });
+
+  it('fails loudly when Verilator cannot run', async () => {
+    const path = process.env.PATH;
+    process.env.PATH = '/nonexistent';
+    try {
+      await expect(lintSource('module m; endmodule\n')).rejects.toThrow(/Verilator/);
+    } finally {
+      process.env.PATH = path;
+    }
   });
 });

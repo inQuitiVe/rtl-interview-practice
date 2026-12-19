@@ -4,9 +4,11 @@ import { HOST, buildApp } from './app.ts';
 import { loadSettings } from './config.ts';
 import { createGraderStore } from './judge/grader.ts';
 import { createJudge } from './judge/judges.ts';
+import { createNotesStore } from './notes/store.ts';
+import { createVersioner } from './notes/versions.ts';
 import { loadValidBank } from './problems/bank.ts';
 import { createEngine } from './sessions/engine.ts';
-import { runLint, runSimulation } from './sim/verilator.ts';
+import { lintSource, runLint, runSimulation } from './sim/verilator.ts';
 
 const settings = loadSettings();
 const grader = createGraderStore(settings);
@@ -26,7 +28,15 @@ const engine = createEngine({
   now: () => Date.now(),
 });
 
+const now = () => Date.now();
+const notesStore = createNotesStore({ dir: settings.notesDir, now });
+const notes = {
+  store: notesStore,
+  versioner: createVersioner({ repoRoot: process.cwd(), notesDir: settings.notesDir, store: notesStore, now }),
+  lint: lintSource,
+};
+
 const dist = resolve('web/dist');
-const app = buildApp(engine, { staticDir: existsSync(dist) ? dist : undefined, grader });
+const app = buildApp(engine, { staticDir: existsSync(dist) ? dist : undefined, grader, notes });
 await app.listen({ host: HOST, port: settings.port });
 console.log(`RTL practice: http://${HOST}:${settings.port} (${problems.length} problems)`);

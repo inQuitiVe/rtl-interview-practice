@@ -13,6 +13,7 @@ const DEFAULTS: Settings = {
   logsDir: 'logs',
   codexCommand: 'codex',
   graderFile: 'config/grader.local.json',
+  notesDir: 'notes',
 };
 
 export function loadSettings(path = 'config/settings.json'): Settings {
