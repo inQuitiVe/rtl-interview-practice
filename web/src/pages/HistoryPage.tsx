@@ -5,6 +5,7 @@ import { api } from '../api.ts';
 import { phaseLabel } from '../components/PhaseTimer.tsx';
 import { StandingMark } from '../components/StandingMark.tsx';
 import { flagLabel, groupSessionsByProblem, type ProblemHistory } from '../lib/history.ts';
+import { PROGRESS_CHANGED } from '../lib/progress.ts';
 import { formatElapsed } from '../lib/timer.ts';
 
 export function HistoryPage() {
@@ -32,6 +33,7 @@ export function HistoryPage() {
     setDeleteErrors(({ [g.problemId]: _, ...rest }) => rest);
     try {
       await api.deleteProblemSessions(g.problemId);
+      window.dispatchEvent(new Event(PROGRESS_CHANGED));
       await load();
     } catch (e) {
       setDeleteErrors((m) => ({ ...m, [g.problemId]: (e as Error).message }));

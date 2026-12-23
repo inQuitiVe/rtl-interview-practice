@@ -99,3 +99,10 @@ it('comes into view with every new run', () => {
   expect(into).toHaveBeenCalledTimes(2);
   into.mockRestore();
 });
+
+it('a run that stopped early after passing tests does not count failures', () => {
+  render(<TestResults sim={{ status: 'fail', log: '', tests: [{ name: 'reset', passed: true }] }} run={2} />);
+  expect(screen.getByText('Stopped early after 1 passed test · Run 2')).toBeTruthy();
+  expect(screen.getByText('The simulation ended before the testbench was done; the log may say why.')).toBeTruthy();
+  expect(screen.queryByText(/0 of 1/)).toBeNull();
+});

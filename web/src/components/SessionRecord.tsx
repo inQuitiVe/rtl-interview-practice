@@ -1,5 +1,6 @@
 import type { RoundOutcome, RunRecord, RunSummary } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { failedRunText } from '../lib/failedRun.ts';
 import { Markdown } from '../lib/markdown.tsx';
 import { useRecord } from '../lib/useRecord.ts';
 import { WhiteboardSheet } from './WhiteboardSheet.tsx';
@@ -10,7 +11,8 @@ export function runLabel(r?: RunSummary): string {
     case 'pass':
       return `Passed (${r.passed}/${r.total})`;
     case 'fail':
-      return r.total > 0 ? `${r.total - r.passed} of ${r.total} tests failed` : 'Failed';
+      if (r.total === 0) return 'Failed';
+      return r.passed < r.total ? `${r.total - r.passed} of ${r.total} tests failed` : failedRunText(0, r.total);
     case 'compile_error':
       return 'Compile error';
     case 'timeout':

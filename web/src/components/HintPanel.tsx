@@ -1,13 +1,17 @@
+import { useEffect, useRef } from 'react';
 import type { WhiteboardState } from '../../../shared/types.ts';
 
 export const MAX_ROUNDS = 3;
 
 /** Gate feedback after a graded round: pre-written hints (never AI text), or the revealed points after round 3. */
 export function HintPanel({ wb, onAppeal, appealing = false }: { wb: WhiteboardState; onAppeal: () => void; appealing?: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
+  // Submit is pressed at the bottom of the pane; the hints and Appeal are at its top.
+  useEffect(() => { root.current?.scrollIntoView({ block: 'nearest' }); }, [wb.round]);
   if (wb.round === 0) return null;
   const revealed = wb.revealedPoints.length > 0;
   return (
-    <div className="hints">
+    <div className="hints" ref={root}>
       <h3>Round {wb.round} of {MAX_ROUNDS}</h3>
       {revealed ? (
         <>

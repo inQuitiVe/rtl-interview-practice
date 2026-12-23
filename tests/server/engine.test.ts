@@ -417,12 +417,13 @@ describe('engine', () => {
   });
 
   it('today: abandoning a problem whose last finished run was gold makes no hot spot', async () => {
-    const sid = await finishSession();
+    await finishSession();
     clock += 24 * 3_600_000;
-    await eng.start('mini');
+    const abandoned = (await eng.start('mini')).state;
     expect(eng.today()).toEqual({}); // started today
     clock += 24 * 3_600_000;
-    expect(eng.today().review).toMatchObject({ reason: 'scores', standing: 'gold', lastPracticedAt: eng.view(sid).state.createdAt });
+    expect(eng.today().review).toMatchObject({ reason: 'scores', standing: 'gold', lastPracticedAt: abandoned.createdAt });
+    expect(eng.listProblems()[0].lastPracticedAt).toBe(abandoned.createdAt); // the day the cell's card gives
   });
 
   it('today offers a problem with no sessions as new', () => {

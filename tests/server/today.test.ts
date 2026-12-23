@@ -88,7 +88,7 @@ describe('pickToday', () => {
   it('an abandoned session never makes a hot spot', () => {
     // gold run 7 days ago, then an unfinished session 3 days ago: the engine passes the gold run as `latest`
     const r = { ...rec('a', daysAgo(7)), lastStartedAt: daysAgo(3).toISOString() };
-    expect(pickToday([r], NOW).review).toMatchObject({ problemId: 'a', reason: 'scores', standing: 'gold' });
+    expect(pickToday([r], NOW).review).toMatchObject({ problemId: 'a', reason: 'scores', standing: 'gold', lastPracticedAt: daysAgo(3).toISOString() });
   });
 
   it('a problem with only an abandoned session is still a new candidate', () =>

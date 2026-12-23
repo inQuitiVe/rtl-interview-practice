@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { SimResult, TestCaseResult } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { failedRunText } from '../lib/failedRun.ts';
 import { LintWarnings } from './LintWarnings.tsx';
 
 const describeFailure = (t: TestCaseResult): string =>
@@ -73,7 +74,7 @@ function TestCases({ sim, run, selected, onSelect }: { sim: SimResult; run?: num
   }
   const failed = tests.filter((t) => !t.passed).length;
   const open = selected ?? tests.findIndex((t) => !t.passed);
-  const verdict = status === 'pass' ? `All ${tests.length} passed` : `${failed} of ${tests.length} failed`;
+  const verdict = status === 'pass' ? `All ${tests.length} passed` : failedRunText(failed, tests.length);
   return (
     <>
       <p className={`verdict ${status === 'pass' ? 'ok' : 'error'}`}>{run === undefined ? verdict : `${verdict} · Run ${run}`}</p>
@@ -87,7 +88,11 @@ function TestCases({ sim, run, selected, onSelect }: { sim: SimResult; run?: num
         )}
       </div>
       {tests[open] && <p className="case-detail"><code>{describeFailure(tests[open])}</code></p>}
-      {status === 'fail' && tests.length === 0 && <p className="muted">The testbench reported no results; it may have stopped early.</p>}
+      {status === 'fail' && failed === 0 && (
+        <p className="muted">
+          {tests.length === 0 ? 'The testbench reported no results; it may have stopped early.' : 'The simulation ended before the testbench was done; the log may say why.'}
+        </p>
+      )}
     </>
   );
 }

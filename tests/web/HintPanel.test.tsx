@@ -22,6 +22,21 @@ describe('HintPanel', () => {
     expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
   });
 
+  it('comes into view with every graded round, since Submit is pressed far below it', () => {
+    const into = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const { container, rerender } = render(<HintPanel wb={wb0} onAppeal={() => {}} />);
+    expect(into).not.toHaveBeenCalled();
+    const graded = (round: number) => <HintPanel wb={{ ...wb0, round, visibleHints: [{ pointId: 'A', text: 'Think.' }] }} onAppeal={() => {}} />;
+    rerender(graded(1));
+    expect(into).toHaveBeenLastCalledWith({ block: 'nearest' });
+    expect(into.mock.contexts.at(-1)).toBe(container.querySelector('.hints'));
+    rerender(graded(1)); // the same round
+    expect(into).toHaveBeenCalledTimes(1);
+    rerender(graded(2));
+    expect(into).toHaveBeenCalledTimes(2);
+    into.mockRestore();
+  });
+
   it('shows nothing before the first round', () => {
     const { container } = render(<HintPanel wb={wb0} onAppeal={() => {}} />);
     expect(container.textContent).toBe('');

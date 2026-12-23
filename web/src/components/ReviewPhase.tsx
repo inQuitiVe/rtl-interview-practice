@@ -12,7 +12,7 @@ interface Props { view: SessionView; onReviewed: (v: SessionView) => void; onVie
 /** The RTL passed: the code and its run stay on screen, and the user asks for the AI code review when ready. */
 export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: Props) {
   const id = view.state.id;
-  const { record } = useRecord(id);
+  const { record, error: loadError } = useRecord(id);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
 
@@ -35,9 +35,15 @@ export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: P
   }
 
   const { attempts: runs, lintWarnings } = view.state.rtl;
+  const code = record?.rtl.at(-1)?.code;
+  const missing = loadError ?? (record && code === undefined ? 'the file is missing' : null);
   return (
     <div className="phase">
-      <RtlEditor value={record?.rtl.at(-1)?.code ?? ''} onChange={() => {}} readOnly height="100%" fileName={`${view.problem.meta.topModule}.sv`} />
+      {missing !== null ? (
+        <p className="error">{`Your code could not be loaded: ${missing}`}</p>
+      ) : (
+        <RtlEditor value={code ?? ''} onChange={() => {}} readOnly height="100%" fileName={`${view.problem.meta.topModule}.sv`} />
+      )}
       {lastSim?.status === 'pass' ? (
         <TestResults sim={lastSim} sessionId={id} run={runs} lint={lintWarnings} />
       ) : (

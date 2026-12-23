@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { SessionSummary } from '../../shared/types.ts';
 import { api, ApiError } from '../../web/src/api.ts';
+import { TopBar } from '../../web/src/components/TopBar.tsx';
 import { HistoryPage } from '../../web/src/pages/HistoryPage.tsx';
 import { summary } from './fixtures.ts';
 
@@ -64,4 +65,16 @@ it("shows the server's message when deleting fails", async () => {
   page();
   await userEvent.click(await screen.findByRole('button', { name: 'Delete records' }));
   await waitFor(() => expect(screen.getByText('A request for one of these sessions is still running')).toBeTruthy());
+});
+
+it('the streak in the top bar follows a delete', async () => {
+  vi.spyOn(api, 'grader').mockResolvedValue({ current: { provider: 'claude', model: 'a' }, models: [] });
+  vi.spyOn(api, 'progress').mockResolvedValueOnce({ today: '2026-12-07', streakDays: 1, days: [] }).mockResolvedValue({ today: '2026-12-07', streakDays: 0, days: [] });
+  vi.spyOn(api, 'listSessions').mockResolvedValueOnce([S]).mockResolvedValue([]);
+  vi.spyOn(api, 'deleteProblemSessions').mockResolvedValue({ deleted: 1 });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<MemoryRouter><TopBar /><HistoryPage /></MemoryRouter>);
+  expect(await screen.findByText('1-day streak')).toBeTruthy();
+  await userEvent.click(await screen.findByRole('button', { name: 'Delete records' }));
+  expect(await screen.findByText('0-day streak')).toBeTruthy();
 });

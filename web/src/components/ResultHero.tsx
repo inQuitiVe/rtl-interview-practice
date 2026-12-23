@@ -91,7 +91,7 @@ export function ResultHero({ view, sessions, problems, starting, onAgain }: Prop
 
         <span className="label">Where the time went</span>
         <div className="lane" role="img" aria-label={timed.map((s) => `${s.name} ${formatElapsed(s.activeMs!)}`).join(', ')}>
-          {timed.map((s) => <span key={s.key} className={s.colour} style={{ flexGrow: s.activeMs! / 1000 }}>{s.short}</span>)}
+          {timed.map((s) => <span key={s.key} className={s.colour} style={{ flexGrow: s.activeMs! / 1000 }}><span>{s.short}</span></span>)}
         </div>
         <ul className="time-rows">
           {segments.map((s) => (

@@ -43,7 +43,7 @@ export function pickToday(records: ProblemRecord[], now: number): TodayPicks {
   const candidates = records.flatMap((r) => {
     if (!r.latest || localDay(Date.parse(r.lastStartedAt ?? r.latest.state.createdAt)) === today) return [];
     const { category, reason } = categoryOf(r.latest.state);
-    return [{ problemId: r.problemId, category, reason, createdAt: r.latest.state.createdAt, averageScore: averageOf(r.latest.scores), standing: r.latest.standing }];
+    return [{ problemId: r.problemId, category, reason, createdAt: r.latest.state.createdAt, lastPracticedAt: r.lastStartedAt ?? r.latest.state.createdAt, averageScore: averageOf(r.latest.scores), standing: r.latest.standing }];
   });
   candidates.sort((a, b) =>
     a.category - b.category
@@ -52,7 +52,7 @@ export function pickToday(records: ProblemRecord[], now: number): TodayPicks {
     || (a.problemId < b.problemId ? -1 : a.problemId > b.problemId ? 1 : 0));
   const first = candidates[0];
   if (first) {
-    const review: ReviewPick = { problemId: first.problemId, reason: first.reason, lastPracticedAt: first.createdAt, standing: first.standing };
+    const review: ReviewPick = { problemId: first.problemId, reason: first.reason, lastPracticedAt: first.lastPracticedAt, standing: first.standing };
     if (first.averageScore !== undefined) review.averageScore = first.averageScore;
     picks.review = review;
   }

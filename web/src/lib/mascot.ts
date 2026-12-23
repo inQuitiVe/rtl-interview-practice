@@ -1,5 +1,6 @@
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { MAX_ROUNDS } from '../components/HintPanel.tsx';
+import { failedRunText } from './failedRun.ts';
 
 export type Pose = 'standing' | 'thinking' | 'asleep' | 'pleased';
 
@@ -45,7 +46,7 @@ export function mascotLine({ view, waiting, lastSim, returned, totalMs, between 
     const failed = lastSim.tests.filter((t) => !t.passed);
     const [first] = failed;
     const mismatch = first ? ` First mismatch: ${first.name}${first.cycle === undefined ? '' : ` at cycle ${first.cycle}`}.` : '';
-    return { pose: 'standing', lines: [`${failed.length} of ${lastSim.tests.length} failed.${mismatch}`] };
+    return { pose: 'standing', lines: [`${failedRunText(failed.length, lastSim.tests.length)}.${mismatch}`] };
   }
   if (lastSim?.status === 'pass') return { pose: 'pleased', lines: [`All ${lastSim.tests.length} passed.`] };
 

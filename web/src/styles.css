@@ -17,11 +17,11 @@
   --warn: #b97a12;
   --hot: #d0623a;
   --hot-fill: #f0b9a4;
-  /* Phases: the phase bar and the time lane only */
-  --arch: #4c7dd9;
-  --rtl: #2f9fa8;
-  --signoff: #d0623a;
-  --eco: #8a6fc9;
+  /* Phases: the phase bar and the time lane only, dark enough for white text */
+  --arch: #3f70cc;
+  --rtl: #20808a;
+  --signoff: #bd5229;
+  --eco: #7d61be;
   --font-sans: 'IBM Plex Sans', sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
   font: 15px/1.5 var(--font-sans);
@@ -377,11 +377,13 @@ button.case:active:not(:disabled) { transform: none; }
 @keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(1.8); } }
 
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin: 1.3rem 0 1.5rem; }
-.tile { display: flex; flex-direction: column; padding: 0.7rem 0.9rem; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink); background: var(--paper); font-size: 12.5px; }
+.tile { display: flex; flex-direction: column; padding: 0.7rem 0.9rem; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper); font-size: 12.5px; }
 .tile strong { font: 600 1.7rem/1.25 var(--font-mono); }
 .tile.over strong { color: var(--hot); }
 .lane { display: flex; gap: 4px; margin: 0.5rem 0 0.7rem; }
-.lane span { flex: 1 1 0; min-width: 10px; height: 32px; padding: 0 8px; overflow: hidden; border: 2px solid var(--ink); border-radius: 8px; background: var(--phase); color: #fff; font: 600 11px/28px var(--font-mono); white-space: nowrap; }
+.lane > span { display: flex; flex-wrap: wrap; flex: 1 1 0; min-width: 10px; height: 32px; padding: 0 8px; overflow: hidden; border: 2px solid var(--ink); border-radius: 8px; background: var(--phase); color: #fff; font: 600 11px/28px var(--font-mono); white-space: nowrap; }
+/* A label that does not fit is left out whole: behind this empty item it wraps to a second line, which is cut off. */
+.lane > span::before { content: ''; height: 100%; }
 .time-rows { margin: 0 0 1.4rem; padding: 0; list-style: none; }
 .time-rows li { display: grid; grid-template-columns: 8.2rem minmax(0, 1fr) auto auto; gap: 0.9rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--line); }
 .time-rows li > :first-child::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 0.55rem; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--phase); }

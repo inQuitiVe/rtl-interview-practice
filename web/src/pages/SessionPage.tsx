@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { SessionView, SimResult } from '../../../shared/types.ts';
+import type { PhaseKey, SessionView, SimResult } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { ActionDockProvider, SessionDock } from '../components/ActionDock.tsx';
 import { FollowupPhase, FollowupResult, type FollowupAck } from '../components/FollowupPhase.tsx';
@@ -18,8 +18,8 @@ export function SessionPage() {
   const [view, setView] = useState<SessionView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
-  // The last run of this phase; the run that passes the RTL lasts into the review.
-  const [lastSim, setLastSim] = useState<SimResult | null>(null);
+  // The last testbench run, with the phase it belongs to.
+  const [lastRun, setLastRun] = useState<{ sim: SimResult; phase: PhaseKey } | null>(null);
   // The server recorded a gap, and the user has not acted since.
   const [returned, setReturned] = useState(false);
   // A result the server has already moved past (review, finished follow-up), kept on screen until "Continue".
@@ -33,7 +33,7 @@ export function SessionPage() {
     setView(null);
     setError(null);
     setAck(null);
-    setLastSim(null);
+    setLastRun(null);
     setReturned(false);
     setTab('problem');
     setWhiteboardOpened(false);
@@ -88,9 +88,12 @@ export function SessionPage() {
   // Statements open with their own "# Title"; the page header already shows it.
   const statement = view.problem.statement.replace(/^#\s+(.*)\n/, (line, title: string) => (title.trim() === meta.title ? '' : line));
   const wb = view.state.whiteboard;
+  // A run counts in its own phase only, however the session left it (another tab may have); the one that passed the RTL lasts into the review.
+  const current = lastRun && (lastRun.phase === phase || (phase === 'review' && lastRun.phase === 'rtl' && lastRun.sim.status === 'pass'));
+  const lastSim = current ? lastRun.sim : null;
+  const onSim = (sim: SimResult) => setLastRun({ sim, phase: view.state.phase });
   /** Every view an action brings back lands here; the heartbeat's own reload does not. */
   const update = (v: SessionView) => {
-    if (v.state.phase !== phase && !(phase === 'rtl' && v.state.phase === 'review')) setLastSim(null);
     setReturned(false);
     setView(v);
   };
@@ -98,24 +101,28 @@ export function SessionPage() {
     update(v);
     setAck(a);
   };
+  const moveOn = () => {
+    setReturned(false);
+    setAck(null);
+  };
   let body;
   if (ack?.kind === 'review') {
-    body = <ReviewResult view={view} onContinue={() => setAck(null)} />;
+    body = <ReviewResult view={view} onContinue={moveOn} />;
   } else if (ack?.kind === 'followup') {
-    body = <FollowupResult view={view} ack={ack} onContinue={() => setAck(null)} />;
+    body = <FollowupResult view={view} ack={ack} onContinue={moveOn} />;
   } else if (phase === 'whiteboard') {
     body = <WhiteboardPhase key={id} view={view} onView={update} setWaiting={setWaiting} />;
   } else if (phase === 'rtl') {
     body = (
       <>
         {wb.revealedPoints.length > 0 && <HintPanel wb={wb} onAppeal={() => {}} />}
-        <RtlPhase key={id} view={view} onView={update} lastSim={lastSim} onSim={setLastSim} />
+        <RtlPhase key={id} view={view} onView={update} lastSim={lastSim} onSim={onSim} />
       </>
     );
   } else if (phase === 'review') {
     body = <ReviewPhase view={view} onReviewed={(v) => finish(v, { kind: 'review' })} onView={update} setWaiting={setWaiting} lastSim={lastSim} />;
   } else if (phase?.startsWith('followup-') && view.currentFollowup) {
-    body = <FollowupPhase key={phase} view={view} onView={update} onFinished={finish} setWaiting={setWaiting} onSim={setLastSim} />;
+    body = <FollowupPhase key={phase} view={view} onView={update} onFinished={finish} setWaiting={setWaiting} onSim={onSim} />;
   } else {
     body = null; // 'done': the effect above opens the summary
   }

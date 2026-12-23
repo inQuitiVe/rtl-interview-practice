@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { SessionView, SimResult } from '../../shared/types.ts';
-import { api } from '../../web/src/api.ts';
+import { api, ApiError } from '../../web/src/api.ts';
 import { SessionPage } from '../../web/src/pages/SessionPage.tsx';
 
 vi.mock('../../web/src/components/RtlEditor.tsx', () => ({ RtlEditor: () => null }));
@@ -121,4 +121,30 @@ it('a finished follow-up keeps its pass in the bubble, then the session moves on
   await waitFor(() => expect(says()).toBe('All 1 passed.'));
   await userEvent.click(d.getByRole('button', { name: 'Continue' }));
   expect(says()).toBe('Follow-up 2 of 2: Flush');
+});
+
+it('Continue ends the welcome too', async () => {
+  vi.spyOn(api, 'getSession').mockResolvedValueOnce(view('review', 1)).mockResolvedValue(view('followup-0', 1));
+  vi.spyOn(api, 'runReview').mockResolvedValue(view('followup-0', 1));
+  vi.spyOn(api, 'heartbeat').mockResolvedValue({ away: true });
+  open();
+  const d = await dock();
+  await userEvent.click(d.getByRole('button', { name: 'Get code review' }));
+  const next = await d.findByRole('button', { name: 'Continue' });
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await waitFor(() => expect(says()).toBe('Welcome back. The time away was not counted.'));
+  await userEvent.click(next);
+  expect(says()).toBe('Follow-up 1 of 1: Almost full');
+});
+
+it('an RTL passed in another tab leaves no failed run in the review', async () => {
+  vi.spyOn(api, 'getSession').mockResolvedValueOnce(view('rtl')).mockResolvedValue(view('review', 2));
+  vi.spyOn(api, 'submitRtl').mockResolvedValueOnce({ sim: FAIL, view: view('rtl', 1) }).mockRejectedValueOnce(new ApiError(409, 'The session has moved on'));
+  open();
+  const d = await dock();
+  await userEvent.click(d.getByRole('button', { name: 'Run testbench' }));
+  await waitFor(() => expect(says()).toMatch(/First mismatch/));
+  await userEvent.click(d.getByRole('button', { name: 'Run testbench' }));
+  await d.findByRole('button', { name: 'Get code review' });
+  expect(says()).toMatch(/^Your RTL passed the testbench after 2 runs\./);
 });

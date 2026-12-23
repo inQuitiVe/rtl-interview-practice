@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useMatch } from 'react-router-dom';
 import type { Progress } from '../../../shared/types.ts';
 import { api } from '../api.ts';
-import { streakText } from '../lib/progress.ts';
+import { PROGRESS_CHANGED, streakText } from '../lib/progress.ts';
 import { GraderSelect } from './GraderSelect.tsx';
 
 /** The bar over every page but the session page, whose phase bar replaces it. */
@@ -11,10 +11,13 @@ export function TopBar() {
   const hidden = useMatch('/session/:id') !== null;
   const [progress, setProgress] = useState<Progress | null>(null);
 
-  // Finishing a session leads to its summary page, so a new route is when the streak can have changed.
+  // Finishing a session leads to its summary page, so a new route is when the streak can have changed; deleting records says so itself.
   useEffect(() => {
     if (hidden) return;
-    api.progress().then(setProgress, () => {});
+    const load = () => void api.progress().then(setProgress, () => {});
+    load();
+    window.addEventListener(PROGRESS_CHANGED, load);
+    return () => window.removeEventListener(PROGRESS_CHANGED, load);
   }, [pathname, hidden]);
 
   if (hidden) return null;

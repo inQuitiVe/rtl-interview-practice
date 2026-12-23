@@ -59,8 +59,10 @@ describe('mascotLine', () => {
     expect(line({ lastSim: { ...FAIL, tests: [{ name: 'fill', passed: false }] } }).lines).toEqual(['1 of 1 failed. First mismatch: fill.']);
   });
 
-  it('a failed run with no tests has nothing to name', () => {
-    expect(line({ lastSim: { ...FAIL, tests: [] } }).lines).toEqual(['0 of 0 failed.']);
+  it('a failed run without a failing test stopped early', () => {
+    expect(line({ lastSim: { ...FAIL, tests: PASS.tests } })).toEqual({ pose: 'standing', lines: ['Stopped early after 2 passed tests.'] });
+    expect(line({ lastSim: { ...FAIL, tests: [PASS.tests[0]] } }).lines).toEqual(['Stopped early after 1 passed test.']);
+    expect(line({ lastSim: { ...FAIL, tests: [] } }).lines).toEqual(['No results.']);
   });
 
   it('is pleased with a pass', () => expect(line({ lastSim: PASS })).toEqual({ pose: 'pleased', lines: ['All 2 passed.'] }));

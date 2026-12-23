@@ -79,6 +79,7 @@ export interface ProblemSummary {
   resumeSessionId?: string;
 }
 export type ReviewReason = 'rtl-gave-up' | 'rtl-not-passed' | 'followup-gave-up' | 'whiteboard-help' | 'scores';
+/** `reason` and the score are of the latest finished session; `lastPracticedAt` is of the newest one of any phase, as in ProblemSummary. */
 export interface ReviewPick { problemId: string; reason: ReviewReason; averageScore?: number; lastPracticedAt: string; standing: Standing }
 /** The home page's "Today" card: one problem with no finished session and one to review. */
 export interface TodayPicks { newProblemId?: string; review?: ReviewPick }

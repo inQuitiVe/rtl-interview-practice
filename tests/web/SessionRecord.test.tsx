@@ -33,6 +33,7 @@ describe('Record labels', () => {
     [{ status: 'pass', passed: 2, total: 2 }, 'Passed (2/2)'],
     [{ status: 'fail', passed: 1, total: 3 }, '2 of 3 tests failed'],
     [{ status: 'fail', passed: 0, total: 0 }, 'Failed'],
+    [{ status: 'fail', passed: 2, total: 2 }, 'Stopped early after 2 passed tests'],
     [{ status: 'compile_error', passed: 0, total: 0 }, 'Compile error'],
     [{ status: 'timeout', passed: 1, total: 1 }, 'Timed out'],
     [undefined, 'No saved result'],

@@ -55,9 +55,16 @@ it('Get code review asks for the review once', async () => {
   expect(onReviewed).toHaveBeenCalledWith(view);
 });
 
-it('a record that cannot load does not stop the review', async () => {
+it('says so when the code cannot load, and still offers the review', async () => {
   vi.spyOn(api, 'record').mockRejectedValue(new Error('gone'));
   phase(PASS);
-  expect(await screen.findByText('fifo.sv | read-only |')).toBeTruthy();
+  expect(await screen.findByText('Your code could not be loaded: gone')).toBeTruthy();
+  expect(screen.queryByText(/fifo\.sv/)).toBeNull(); // no empty editor
   expect((screen.getByRole('button', { name: 'Get code review' }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('says so when the record has no code for the run', async () => {
+  vi.spyOn(api, 'record').mockResolvedValue({ whiteboard: [], rtl: [{ attempt: 2 }], followups: [] } as unknown as SessionRecord);
+  phase(PASS);
+  expect(await screen.findByText('Your code could not be loaded: the file is missing')).toBeTruthy();
 });
