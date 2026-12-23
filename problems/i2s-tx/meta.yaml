@@ -1,6 +1,8 @@
 id: i2s-tx
 title: I2S Transmitter
 difficulty: medium
+block: io
+mark: I2S
 tags: [serial, protocol]
 suggestedMinutes: 30
 topModule: i2s_tx

@@ -1,6 +1,8 @@
 id: weak
 title: Mini counter
 difficulty: easy
+block: logic
+mark: WEAK
 tags: [test, counter]
 suggestedMinutes: 10
 topModule: dummy

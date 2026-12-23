@@ -87,15 +87,15 @@ export function NotesListPage() {
               ))}
             </select>
           </label>
-          <div className="card-grid">
+          <div className="note-grid">
             {shown.map((n) => (
-              <article key={n.slug} className="problem-card note-card" aria-label={n.title}>
+              <article key={n.slug} className="card note-card" aria-label={n.title}>
                 <h3>
                   <Link to={`/notes/${encodeURIComponent(n.slug)}`}>{n.title}</Link>
                 </h3>
-                <span className="card-attempts">{n.category}</span>
+                <span className="label">{n.category}</span>
                 {n.tags.length > 0 && (
-                  <div className="card-tags">
+                  <div className="note-tags">
                     {n.tags.map((t) => (
                       <span key={t} className="tag">
                         {t}
@@ -103,7 +103,7 @@ export function NotesListPage() {
                     ))}
                   </div>
                 )}
-                <span className="card-stats">edited {relativeDay(n.updated, Date.now())}</span>
+                <span className="muted">edited {relativeDay(n.updated, Date.now())}</span>
               </article>
             ))}
           </div>

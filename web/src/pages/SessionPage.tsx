@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api } from '../api.ts';
+import { ActionDockProvider, SessionDock } from '../components/ActionDock.tsx';
 import { FollowupPhase, FollowupResult, type FollowupAck } from '../components/FollowupPhase.tsx';
 import { HintPanel } from '../components/HintPanel.tsx';
-import { PhaseTimer } from '../components/PhaseTimer.tsx';
+import { PhaseBar } from '../components/PhaseBar.tsx';
 import { ReviewPhase, ReviewResult } from '../components/ReviewPhase.tsx';
 import { RtlPhase } from '../components/RtlPhase.tsx';
 import { WhiteboardPhase } from '../components/WhiteboardPhase.tsx';
@@ -17,7 +18,10 @@ export function SessionPage() {
   const [view, setView] = useState<SessionView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  // The last run of this phase; the run that passes the RTL lasts into the review.
   const [lastSim, setLastSim] = useState<SimResult | null>(null);
+  // The server recorded a gap, and the user has not acted since.
+  const [returned, setReturned] = useState(false);
   // A result the server has already moved past (review, finished follow-up), kept on screen until "Continue".
   const [ack, setAck] = useState<{ kind: 'review' } | FollowupAck | null>(null);
   // The left column after the whiteboard phase: the problem statement or the submitted whiteboard.
@@ -29,6 +33,8 @@ export function SessionPage() {
     setView(null);
     setError(null);
     setAck(null);
+    setLastSim(null);
+    setReturned(false);
     setTab('problem');
     setWhiteboardOpened(false);
     api.getSession(id).then(setView, (e: Error) => setError(e.message));
@@ -43,7 +49,9 @@ export function SessionPage() {
     const beat = () => {
       api.heartbeat(id).then(
         (r) => {
-          if (r.away && active) api.getSession(id).then((v) => active && setView(v), () => {});
+          if (!r.away || !active) return;
+          setReturned(true);
+          api.getSession(id).then((v) => active && setView(v), () => {});
         },
         () => {},
       );
@@ -65,15 +73,29 @@ export function SessionPage() {
     if (phase === 'done' && !ack) navigate(`/session/${encodeURIComponent(id)}/summary`, { replace: true });
   }, [phase, ack, id, navigate]);
 
-  if (error) return <p className="error">{error}</p>;
+  // The top bar is not shown on this route, so the way out has to be here.
+  if (error) {
+    return (
+      <section>
+        <p className="error">{error}</p>
+        <Link to="/" className="button secondary">Back to the floorplan</Link>
+      </section>
+    );
+  }
   if (!view) return <p>Loading…</p>;
 
   const { meta } = view.problem;
   // Statements open with their own "# Title"; the page header already shows it.
   const statement = view.problem.statement.replace(/^#\s+(.*)\n/, (line, title: string) => (title.trim() === meta.title ? '' : line));
   const wb = view.state.whiteboard;
-  const finish = (v: SessionView, a: { kind: 'review' } | FollowupAck) => {
+  /** Every view an action brings back lands here; the heartbeat's own reload does not. */
+  const update = (v: SessionView) => {
+    if (v.state.phase !== phase && !(phase === 'rtl' && v.state.phase === 'review')) setLastSim(null);
+    setReturned(false);
     setView(v);
+  };
+  const finish = (v: SessionView, a: { kind: 'review' } | FollowupAck) => {
+    update(v);
     setAck(a);
   };
   let body;
@@ -82,58 +104,63 @@ export function SessionPage() {
   } else if (ack?.kind === 'followup') {
     body = <FollowupResult view={view} ack={ack} onContinue={() => setAck(null)} />;
   } else if (phase === 'whiteboard') {
-    body = <WhiteboardPhase key={id} view={view} onView={setView} setWaiting={setWaiting} />;
+    body = <WhiteboardPhase key={id} view={view} onView={update} setWaiting={setWaiting} />;
   } else if (phase === 'rtl') {
     body = (
       <>
         {wb.revealedPoints.length > 0 && <HintPanel wb={wb} onAppeal={() => {}} />}
-        <RtlPhase key={id} view={view} onView={setView} lastSim={lastSim} onSim={setLastSim} />
+        <RtlPhase key={id} view={view} onView={update} lastSim={lastSim} onSim={setLastSim} />
       </>
     );
   } else if (phase === 'review') {
-    body = <ReviewPhase view={view} onReviewed={(v) => finish(v, { kind: 'review' })} onView={setView} setWaiting={setWaiting} lastSim={lastSim} />;
+    body = <ReviewPhase view={view} onReviewed={(v) => finish(v, { kind: 'review' })} onView={update} setWaiting={setWaiting} lastSim={lastSim} />;
   } else if (phase?.startsWith('followup-') && view.currentFollowup) {
-    body = <FollowupPhase key={phase} view={view} onView={setView} onFinished={finish} setWaiting={setWaiting} />;
+    body = <FollowupPhase key={phase} view={view} onView={update} onFinished={finish} setWaiting={setWaiting} onSim={setLastSim} />;
   } else {
     body = null; // 'done': the effect above opens the summary
   }
 
   return (
-    <div className="session">
-      <aside className="statement">
-        <h1>{meta.title}</h1>
-        <p className="muted">
-          <span className={`badge ${meta.difficulty}`}>{meta.difficulty}</span> {meta.tags.join(', ')} · suggested {meta.suggestedMinutes} min
-        </p>
-        {phase === 'whiteboard' ? (
-          <Markdown text={statement} />
-        ) : (
-          <>
-            <div className="tabs" role="tablist" aria-label="Reference">
-              {(['problem', 'whiteboard'] as const).map((t) => (
-                <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="reference-panel" onClick={() => {
-                    setTab(t);
-                    if (t === 'whiteboard') setWhiteboardOpened(true);
-                  }}>
-                  {t === 'problem' ? 'Problem' : 'Whiteboard'}
-                </button>
-              ))}
-            </div>
-            <div role="tabpanel" id="reference-panel" aria-labelledby={`tab-${tab}`}>
-              {tab === 'problem' && <Markdown text={statement} />}
-              {whiteboardOpened && (
-                <div hidden={tab !== 'whiteboard'}>
-                  <WhiteboardReference sessionId={id} />
+    <ActionDockProvider>
+      <div className="workspace">
+        <PhaseBar view={view} waiting={waiting} />
+        <div className="panes">
+          <aside className="pane statement">
+            <h1>{meta.title}</h1>
+            <p className="statement-meta">
+              <span className={`diff ${meta.difficulty}`}>{meta.difficulty}</span>
+              <span>{meta.tags.join(', ')}</span>
+              <span className="num">suggested {meta.suggestedMinutes} min</span>
+            </p>
+            {phase === 'whiteboard' ? (
+              <Markdown text={statement} />
+            ) : (
+              <>
+                <div className="tabs" role="tablist" aria-label="Reference">
+                  {(['problem', 'whiteboard'] as const).map((t) => (
+                    <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="reference-panel" onClick={() => {
+                        setTab(t);
+                        if (t === 'whiteboard') setWhiteboardOpened(true);
+                      }}>
+                      {t === 'problem' ? 'Problem' : 'Whiteboard'}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
-          </>
-        )}
-      </aside>
-      <section className="work">
-        <PhaseTimer view={view} waiting={waiting} />
-        {body}
-      </section>
-    </div>
+                <div role="tabpanel" id="reference-panel" aria-labelledby={`tab-${tab}`}>
+                  {tab === 'problem' && <Markdown text={statement} />}
+                  {whiteboardOpened && (
+                    <div hidden={tab !== 'whiteboard'}>
+                      <WhiteboardReference sessionId={id} />
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </aside>
+          <section className="pane work">{body}</section>
+        </div>
+        <SessionDock view={view} waiting={waiting} lastSim={ack ? ((ack.kind === 'followup' && ack.sim) || null) : lastSim} returned={returned} between={ack !== null} />
+      </div>
+    </ActionDockProvider>
   );
 }

@@ -8,7 +8,7 @@ export default defineConfig({
     testTimeout: 180_000,
     projects: [
       { extends: true, test: { name: 'server', include: ['tests/server/**/*.test.ts'], environment: 'node' } },
-      { extends: true, test: { name: 'web', include: ['tests/web/**/*.test.{ts,tsx}'], environment: 'jsdom' } },
+      { extends: true, test: { name: 'web', include: ['tests/web/**/*.test.{ts,tsx}'], environment: 'jsdom', setupFiles: ['tests/web/setup.ts'] } },
     ],
   },
 });

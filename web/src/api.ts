@@ -1,4 +1,4 @@
-import type { GraderChoice, GraderInfo, NoteContent, NoteLint, NoteSummary, NoteUpdate, NoteVersionResult, ProblemSummary, SessionRecord, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
+import type { GraderChoice, GraderInfo, NoteContent, NoteLint, NoteSummary, NoteUpdate, NoteVersionResult, ProblemSummary, Progress, SessionRecord, SessionSummary, SessionView, SimResult, TodayPicks } from '../../shared/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -49,6 +49,8 @@ export const api = {
   saveNoteVersion: (slug: string, pngBase64: string) => request<NoteVersionResult>('POST', `${n(slug)}/versions`, { pngBase64 }),
   listProblems: () => request<ProblemSummary[]>('GET', '/api/problems'),
   today: () => request<TodayPicks>('GET', '/api/today'),
+  /** The streak and the practice calendar. */
+  progress: () => request<Progress>('GET', '/api/progress'),
   listSessions: () => request<SessionSummary[]>('GET', '/api/sessions'),
   /** Moves every attempt of one problem to sessions/_deleted/, which resets its best time. */
   deleteProblemSessions: (problemId: string) => request<{ deleted: number }>('DELETE', `/api/problems/${encodeURIComponent(problemId)}/sessions`),

@@ -1,6 +1,8 @@
 id: cdc-handshake
 title: Clock-Domain Crossing Handshake
 difficulty: hard
+block: clock
+mark: CDC
 tags: [cdc, handshake]
 suggestedMinutes: 40
 topModule: cdc_handshake

@@ -1,14 +1,35 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { SessionSummary } from '../../shared/types.ts';
 import { api, ApiError } from '../../web/src/api.ts';
 import { HistoryPage } from '../../web/src/pages/HistoryPage.tsx';
+import { summary } from './fixtures.ts';
 
 const S: SessionSummary = { id: '2026-12-07T195050_sync-fifo', problemId: 'sync-fifo', title: 'Synchronous FIFO', createdAt: '2026-12-07T19:50:50Z', phase: 'done', totalActiveMs: 418_000, whiteboardRounds: 2, rtlAttempts: 2, flags: [] };
 const page = () => render(<MemoryRouter><HistoryPage /></MemoryRouter>);
 
+beforeEach(() => {
+  vi.spyOn(api, 'listProblems').mockResolvedValue([summary('sync-fifo', 'Synchronous FIFO', { standing: 'hot' })]);
+});
 afterEach(() => vi.restoreAllMocks());
+
+it("shows each problem's standing beside its title", async () => {
+  vi.spyOn(api, 'listSessions').mockResolvedValue([S, { ...S, id: 'x', problemId: 'retired', title: 'Retired Problem' }]);
+  page();
+  const fifo = await screen.findByRole('heading', { name: /Synchronous FIFO/ });
+  expect(await within(fifo).findByRole('img', { name: 'hot' })).toBeTruthy();
+  const retired = screen.getByRole('heading', { name: 'Retired Problem' }); // no longer in the bank
+  expect(within(retired).queryByRole('img')).toBeNull();
+});
+
+it('shows the history although the problem list cannot load', async () => {
+  vi.spyOn(api, 'listProblems').mockRejectedValue(new Error('boom'));
+  vi.spyOn(api, 'listSessions').mockResolvedValue([S]);
+  page();
+  expect(await screen.findByRole('heading', { name: 'Synchronous FIFO' })).toBeTruthy();
+  expect(screen.queryByText('boom')).toBeNull();
+});
 
 it('Cancel sends nothing', async () => {
   vi.spyOn(api, 'listSessions').mockResolvedValue([S]);
@@ -32,6 +53,8 @@ it('OK deletes, disables the button meanwhile, and reloads', async () => {
   expect((button as HTMLButtonElement).disabled).toBe(true);
   finish({ deleted: 1 });
   expect(await screen.findByText(/No sessions yet/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'the floorplan' }).getAttribute('href')).toBe('/');
+  expect(api.listProblems).toHaveBeenCalledTimes(2); // the cell may have changed with its records
 });
 
 it("shows the server's message when deleting fails", async () => {

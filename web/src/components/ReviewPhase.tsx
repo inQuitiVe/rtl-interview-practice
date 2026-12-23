@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
+import { useRecord } from '../lib/useRecord.ts';
+import { DockActions } from './ActionDock.tsx';
 import { LintWarnings } from './LintWarnings.tsx';
+import { RtlEditor } from './RtlEditor.tsx';
 import { TestResults } from './TestResults.tsx';
 
 interface Props { view: SessionView; onReviewed: (v: SessionView) => void; onView: (v: SessionView) => void; setWaiting: (w: boolean) => void; lastSim: SimResult | null }
 
-/** The RTL passed; the user asks for the AI code review when ready. */
+/** The RTL passed: the code and its run stay on screen, and the user asks for the AI code review when ready. */
 export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: Props) {
   const id = view.state.id;
+  const { record } = useRecord(id);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
 
@@ -30,16 +34,19 @@ export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: P
     }
   }
 
-  const runs = view.state.rtl.attempts;
+  const { attempts: runs, lintWarnings } = view.state.rtl;
   return (
     <div className="phase">
-      {lastSim?.status === 'pass' && <TestResults sim={lastSim} sessionId={id} />}
-      <p className="muted">
-        Your RTL passed the testbench after {runs} run{runs === 1 ? '' : 's'}. Next, an AI reviewer reads it for structure, coding style, and hardware intent.
-      </p>
-      <LintWarnings warnings={view.state.rtl.lintWarnings} />
-      <div className="actions">
-        <button onClick={review} disabled={pending}>{pending ? 'Reviewing…' : 'Get code review'}</button>
+      <RtlEditor value={record?.rtl.at(-1)?.code ?? ''} onChange={() => {}} readOnly height="100%" fileName={`${view.problem.meta.topModule}.sv`} />
+      {lastSim?.status === 'pass' ? (
+        <TestResults sim={lastSim} sessionId={id} run={runs} lint={lintWarnings} />
+      ) : (
+        <div className="results-pane pass">
+          <p className="verdict ok">{`Passed after ${runs} run${runs === 1 ? '' : 's'}.`}</p>
+          <LintWarnings warnings={lintWarnings} />
+        </div>
+      )}
+      <DockActions>
         {error && (
           <span className="error">
             {error.message}
@@ -51,7 +58,8 @@ export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: P
             )}
           </span>
         )}
-      </div>
+        <button onClick={review} disabled={pending}>{pending ? 'Reviewing…' : 'Get code review'}</button>
+      </DockActions>
     </div>
   );
 }
@@ -66,9 +74,9 @@ export function ReviewResult({ view, onContinue }: { view: SessionView; onContin
         {r && <p className="prose">{r.comments}</p>}
       </div>
       <LintWarnings warnings={view.state.rtl.lintWarnings} />
-      <div className="actions">
+      <DockActions>
         <button onClick={onContinue}>{view.state.phase === 'done' ? 'See summary' : 'Continue'}</button>
-      </div>
+      </DockActions>
     </div>
   );
 }

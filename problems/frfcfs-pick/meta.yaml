@@ -1,6 +1,8 @@
 id: frfcfs-pick
 title: FR-FCFS Request Picker
 difficulty: hard
+block: arb
+mark: FRFCFS
 tags: [scheduling, ordering]
 suggestedMinutes: 40
 topModule: frfcfs_pick

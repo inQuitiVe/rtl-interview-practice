@@ -2,7 +2,7 @@ import { appendFileSync, cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CompanyRef } from '../../shared/types.ts';
-import { loadBank, loadProblem, loadValidBank, toPublicProblem, validateProblemShape } from '../../server/problems/bank.ts';
+import { loadBank, loadProblem, loadValidBank, toPublicProblem, validateBankShape, validateProblemShape } from '../../server/problems/bank.ts';
 import { loadSettings } from '../../server/config.ts';
 
 describe('problem bank', () => {
@@ -75,5 +75,28 @@ describe('problem bank', () => {
     appendFileSync(join(dir, 'mini', 'meta.yaml'), 'companies: Nvidia\n');
     expect(() => loadValidBank(dir)).toThrow(/Problem bank has errors/);
     expect(() => loadValidBank(dir)).toThrow(/mini: companies must be a list of \{ name, source, note\? \} entries/);
+  });
+
+  it('requires a known block and a mark of 1 to 6 characters', () => {
+    const p = loadProblem('tests/fixtures/problems', 'mini');
+    const bad = (meta: object) => validateProblemShape({ ...p, meta: { ...p.meta, ...meta } as typeof p.meta });
+    expect(validateProblemShape(p)).toEqual([]);
+    expect(bad({ block: 'cpu' })).toEqual(['mini: block must be one of io, clock, flow, arb, mem, logic']);
+    expect(bad({ block: undefined })).toHaveLength(1);
+    for (const mark of [undefined, '', 'TOOLONG', 'A B']) expect(bad({ mark })).toEqual(['mini: mark must be 1 to 6 characters with no spaces']);
+  });
+
+  it('rejects a mark used by two problems', () => {
+    const a = loadProblem('tests/fixtures/problems', 'mini');
+    const b = { ...a, meta: { ...a.meta, id: 'other' } };
+    expect(validateBankShape([a, b])).toEqual([`mark "${a.meta.mark}" is used by both mini and other`]);
+    const unmarked = (id: string) => ({ ...a, meta: { ...a.meta, id, mark: undefined as unknown as string } });
+    expect(validateBankShape([unmarked('p'), unmarked('q')])).toEqual(['p: mark must be 1 to 6 characters with no spaces', 'q: mark must be 1 to 6 characters with no spaces']);
+  });
+
+  it('every problem in the real bank has a block and a unique mark', () => {
+    const bank = loadBank(loadSettings().problemsDir);
+    expect(validateBankShape(bank)).toEqual([]);
+    expect(bank).toHaveLength(29);
   });
 });

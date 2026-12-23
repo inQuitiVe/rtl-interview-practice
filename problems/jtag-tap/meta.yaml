@@ -1,6 +1,8 @@
 id: jtag-tap
 title: JTAG TAP Controller
 difficulty: easy
+block: io
+mark: JTAG
 tags: [fsm, protocol]
 suggestedMinutes: 20
 topModule: jtag_tap

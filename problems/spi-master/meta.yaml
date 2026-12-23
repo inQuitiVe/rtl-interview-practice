@@ -1,6 +1,8 @@
 id: spi-master
 title: SPI Master
 difficulty: medium
+block: io
+mark: SPI
 tags: [serial, protocol]
 suggestedMinutes: 30
 topModule: spi_master

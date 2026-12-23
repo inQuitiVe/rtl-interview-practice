@@ -1,6 +1,8 @@
 id: stream-arbiter
 title: Valid/Ready Stream Arbiter
 difficulty: medium
+block: arb
+mark: STRM
 tags: [valid-ready, arbiter]
 suggestedMinutes: 30
 topModule: stream_arb2

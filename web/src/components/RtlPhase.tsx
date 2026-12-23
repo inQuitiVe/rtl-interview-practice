@@ -3,6 +3,7 @@ import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
 import { runShortcutKeys, runShortcutLabel } from '../lib/platform.ts';
+import { DockActions } from './ActionDock.tsx';
 import { RtlEditor } from './RtlEditor.tsx';
 import { TestResults } from './TestResults.tsx';
 
@@ -57,9 +58,6 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
 
   return (
     <div className="phase">
-      <p className="muted">
-        Implement <code>{top}</code>. A hidden testbench checks it. Run it as often as you need; the number of runs counts toward the score.
-      </p>
       <RtlEditor
         value={code}
         onChange={(v) => {
@@ -67,17 +65,19 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
           saveDraft(id, 'rtl', v);
         }}
         onRun={submit}
+        height="100%"
+        fileName={`${top}.sv`}
       />
-      <div className="actions">
+      <DockActions>
+        {error && <span className="error">{error}</span>}
+        <span className="muted">Runs so far: {view.state.rtl.attempts}</span>
+        <button className="secondary" onClick={giveUp} disabled={running}>Give up</button>
+        <button className="secondary" onClick={resetToStarter} disabled={running}>Reset to starter</button>
         <button onClick={submit} disabled={running || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
           {running ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
         </button>
-        <button className="secondary" onClick={resetToStarter} disabled={running}>Reset to starter</button>
-        <button className="secondary" onClick={giveUp} disabled={running}>Give up</button>
-        <span className="muted">Runs so far: {view.state.rtl.attempts}</span>
-        {error && <span className="error">{error}</span>}
-      </div>
-      {lastSim && <TestResults sim={lastSim} sessionId={id} />}
+      </DockActions>
+      {lastSim && <TestResults sim={lastSim} sessionId={id} run={view.state.rtl.attempts} />}
     </div>
   );
 }

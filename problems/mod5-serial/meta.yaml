@@ -1,6 +1,8 @@
 id: mod5-serial
 title: Serial Remainder Mod 5
 difficulty: easy
+block: logic
+mark: MOD5
 tags: [fsm, arithmetic]
 suggestedMinutes: 20
 topModule: mod5

@@ -1,6 +1,8 @@
 id: sync-fifo
 title: Synchronous FIFO
 difficulty: easy
+block: flow
+mark: FIFO
 tags: [fifo, memory]
 suggestedMinutes: 30
 topModule: sync_fifo

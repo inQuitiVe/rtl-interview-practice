@@ -3,6 +3,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import type { SessionView } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
+import { DockActions } from './ActionDock.tsx';
 import { HintPanel } from './HintPanel.tsx';
 import { exportPngBase64, sceneJson, toSceneData, Whiteboard, type SceneData } from './Whiteboard.tsx';
 
@@ -99,10 +100,6 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
   const missing = !ports.trim() || !tradeoffs.trim();
   return (
     <div className="phase">
-      <p className="muted">
-        Plan before you write RTL: draw the block diagram, list the ports, and argue the tradeoffs. A strict reviewer checks the plan for the
-        key points of this problem; up to {3} rounds.
-      </p>
       <HintPanel wb={view.state.whiteboard} onAppeal={appeal} appealing={pending !== null} />
       {initialScene === undefined ? (
         <p>Loading whiteboard…</p>
@@ -136,10 +133,7 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
           />
         </label>
       </div>
-      <div className="actions">
-        <button onClick={submit} disabled={pending !== null || initialScene === undefined || missing}>
-          {pending === 'submit' ? 'Reviewing…' : 'Submit for review'}
-        </button>
+      <DockActions>
         {missing && <span className="muted">Ports and Tradeoffs are both required.</span>}
         {error && (
           <span className="error">
@@ -152,7 +146,10 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
             )}
           </span>
         )}
-      </div>
+        <button onClick={submit} disabled={pending !== null || initialScene === undefined || missing}>
+          {pending === 'submit' ? 'Reviewing…' : 'Submit for review'}
+        </button>
+      </DockActions>
     </div>
   );
 }

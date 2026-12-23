@@ -81,6 +81,7 @@ export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: Gr
 
   app.get('/api/problems', async () => engine.listProblems());
   app.get('/api/today', async () => engine.today());
+  app.get('/api/progress', async () => engine.progress());
   app.delete<IdParams>('/api/problems/:id/sessions', async (req) => engine.deleteProblemSessions(req.params.id));
   app.get('/api/sessions', async () => engine.listSessions());
   app.post<{ Body: { problemId: string } }>('/api/sessions', { schema: body({ problemId: str }, ['problemId']) }, async (req) => engine.start(req.body.problemId));

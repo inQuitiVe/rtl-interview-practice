@@ -1,6 +1,8 @@
 id: seq-detector
 title: Sequence Detector
 difficulty: easy
+block: logic
+mark: SEQ
 tags: [fsm]
 suggestedMinutes: 25
 topModule: seq_detector

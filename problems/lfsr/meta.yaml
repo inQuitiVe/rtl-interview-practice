@@ -1,6 +1,8 @@
 id: lfsr
 title: 8-bit LFSR
 difficulty: easy
+block: logic
+mark: LFSR
 tags: [lfsr, datapath]
 suggestedMinutes: 20
 topModule: lfsr8

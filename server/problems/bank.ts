@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
+import { BLOCKS } from '../../shared/blocks.ts';
 import type { Followup, Problem, ProblemMeta, PublicProblem, ReviewPoint, Rubric } from '../../shared/types.ts';
 
 const readYaml = <T>(path: string): T => parse(readFileSync(path, 'utf8')) as T;
@@ -52,7 +53,7 @@ export function loadBank(dir: string): Problem[] {
 
 export function loadValidBank(dir: string): Problem[] {
   const problems = loadBank(dir);
-  const errors = problems.flatMap((p) => validateProblemShape(p));
+  const errors = validateBankShape(problems);
   if (errors.length > 0) {
     throw new Error(`Problem bank has errors (fix them, then run npm run validate-bank):\n${errors.join('\n')}`);
   }
@@ -67,6 +68,8 @@ export function validateProblemShape(p: Problem): string[] {
   const errors: string[] = [];
   const id = p.meta?.id ?? '(unknown)';
   if (!p.meta?.topModule) errors.push(`${id}: meta.yaml has no topModule`);
+  if (!BLOCKS.some((b) => b.id === p.meta?.block)) errors.push(`${id}: block must be one of ${BLOCKS.map((b) => b.id).join(', ')}`);
+  if (typeof p.meta?.mark !== 'string' || !/^\S{1,6}$/.test(p.meta.mark)) errors.push(`${id}: mark must be 1 to 6 characters with no spaces`);
   const isText = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
   const companies: unknown = p.meta?.companies;
   const companiesOk =
@@ -101,4 +104,23 @@ export function validateProblemShape(p: Problem): string[] {
     }
   }
   return errors;
+}
+
+/** One error per mark that a second problem repeats: the die tells its cells apart by mark. */
+export function repeatedMarks(problems: Problem[]): string[] {
+  const owner = new Map<string, string>();
+  return problems.flatMap(({ meta }) => {
+    if (!meta.mark) return []; // a missing mark is that problem's own error
+    const first = owner.get(meta.mark);
+    if (first === undefined) {
+      owner.set(meta.mark, meta.id);
+      return [];
+    }
+    return [`mark "${meta.mark}" is used by both ${first} and ${meta.id}`];
+  });
+}
+
+/** The shape errors of every problem, then the errors only the bank as a whole can have. */
+export function validateBankShape(problems: Problem[]): string[] {
+  return [...problems.flatMap((p) => validateProblemShape(p)), ...repeatedMarks(problems)];
 }

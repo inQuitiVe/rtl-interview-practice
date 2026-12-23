@@ -1,6 +1,8 @@
 id: serial-deserializer
 title: Serial Frame Deserializer
 difficulty: easy
+block: io
+mark: DESER
 tags: [fsm, serial]
 suggestedMinutes: 25
 topModule: des

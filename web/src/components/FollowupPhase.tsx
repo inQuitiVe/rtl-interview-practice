@@ -4,6 +4,7 @@ import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
 import { runShortcutKeys, runShortcutLabel } from '../lib/platform.ts';
 import { Markdown } from '../lib/markdown.tsx';
+import { DockActions } from './ActionDock.tsx';
 import { RtlEditor } from './RtlEditor.tsx';
 import { TestResults } from './TestResults.tsx';
 
@@ -15,9 +16,11 @@ interface Props {
   onView: (v: SessionView) => void;
   onFinished: (v: SessionView, ack: FollowupAck) => void;
   setWaiting: (w: boolean) => void;
+  /** Told about each run that leaves the follow-up open. */
+  onSim?: (s: SimResult) => void;
 }
 
-export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
+export function FollowupPhase({ view, onView, onFinished, setWaiting, onSim }: Props) {
   const cf = view.currentFollowup!;
   const id = view.state.id;
   const [code, setCode] = useState(() => loadDraft(id, `followup-${cf.index}`) ?? cf.starterCode ?? '');
@@ -41,7 +44,10 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
       const r = await api.submitFollowup(id, cf.index, isCode ? { code, notes } : { answer });
       if (r.sim) setSim(r.sim);
       if (r.view.state.phase !== view.state.phase) onFinished(r.view, { kind: 'followup', index: cf.index, title: cf.title, type: cf.type, sim: r.sim });
-      else onView(r.view);
+      else {
+        onView(r.view);
+        if (r.sim) onSim?.(r.sim);
+      }
     } catch (e) {
       const aiFailed = e instanceof ApiError && e.status === 502;
       setError({ message: aiFailed ? 'AI grading failed' : (e as Error).message, retry: aiFailed });
@@ -81,10 +87,8 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
   const fs = view.state.followups[cf.index];
   return (
     <div className="phase">
-      <h2>
-        Follow-up {cf.index + 1} of {view.problem.followupCount}: {cf.title}
-      </h2>
       <div className="prompt">
+        <h2>{cf.title}</h2>
         <Markdown text={cf.prompt} />
       </div>
       {isCode ? (
@@ -96,7 +100,10 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
               saveDraft(id, `followup-${cf.index}`, v);
             }}
             onRun={isCode ? submit : undefined}
+            height="100%"
+            fileName={cf.topModule && `${cf.topModule}.sv`}
           />
+          {sim && <TestResults sim={sim} sessionId={id} run={fs?.attempts} />}
           <label className="block">
             Design notes (optional)
             <textarea
@@ -109,16 +116,15 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
               }}
             />
           </label>
-          <div className="actions">
+          <DockActions>
+            {error && <span className="error">{error.message}</span>}
+            <span className="muted">Runs so far: {fs?.attempts ?? 0}</span>
+            <button className="secondary" onClick={giveUp} disabled={pending}>Give up</button>
+            <button className="secondary" onClick={resetToStarter} disabled={pending}>Reset to starter</button>
             <button onClick={submit} disabled={pending || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
               {pending ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
             </button>
-            <button className="secondary" onClick={resetToStarter} disabled={pending}>Reset to starter</button>
-            <button className="secondary" onClick={giveUp} disabled={pending}>Give up</button>
-            <span className="muted">Runs so far: {fs?.attempts ?? 0}</span>
-            {error && <span className="error">{error.message}</span>}
-          </div>
-          {sim && <TestResults sim={sim} sessionId={id} />}
+          </DockActions>
         </>
       ) : (
         <>
@@ -133,9 +139,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
               }}
             />
           </label>
-          <div className="actions">
-            <button onClick={submit} disabled={pending || !answer.trim()}>{pending ? 'Grading…' : 'Submit'}</button>
-            <span className="muted">Graded once.</span>
+          <DockActions>
             {error && (
               <span className="error">
                 {error.message}
@@ -147,7 +151,9 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting }: Props) {
                 )}
               </span>
             )}
-          </div>
+            <span className="muted">Graded once.</span>
+            <button onClick={submit} disabled={pending || !answer.trim()}>{pending ? 'Grading…' : 'Submit'}</button>
+          </DockActions>
         </>
       )}
     </div>
@@ -164,7 +170,7 @@ export function FollowupResult({ view, ack, onContinue }: { view: SessionView; a
       </h2>
       {ack.type === 'code' ? (
         <>
-          {ack.sim && <TestResults sim={ack.sim} sessionId={view.state.id} />}
+          {ack.sim && <TestResults sim={ack.sim} sessionId={view.state.id} run={f.attempts} />}
           <p className="muted">
             Passed after {f.attempts} run{f.attempts === 1 ? '' : 's'}.
           </p>
@@ -185,9 +191,9 @@ export function FollowupResult({ view, ack, onContinue }: { view: SessionView; a
           )}
         </div>
       )}
-      <div className="actions">
+      <DockActions>
         <button onClick={onContinue}>{view.state.phase === 'done' ? 'See summary' : 'Continue'}</button>
-      </div>
+      </DockActions>
     </div>
   );
 }

@@ -48,6 +48,13 @@ describe('HTTP API', () => {
     expect(res.json()).toEqual({ newProblemId: 'mini' });
   });
 
+  it('GET /api/progress answers with the streak and seventy days', async () => {
+    const res = await app.inject('/api/progress');
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ streakDays: 0 });
+    expect(res.json().days).toHaveLength(70);
+  });
+
   it('problem list leaks no rubric text', async () => {
     const res = await app.inject('/api/problems');
     expect(res.statusCode).toBe(200);

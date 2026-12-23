@@ -1,6 +1,8 @@
 id: skid-buffer
 title: Skid Buffer
 difficulty: medium
+block: flow
+mark: SKID
 tags: [valid-ready, pipeline, timing]
 suggestedMinutes: 30
 topModule: skid_buffer

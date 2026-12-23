@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { averageOf } from '../../shared/scores.ts';
 import type {
-  FollowupState, PhaseKey, Problem, ProblemSummary, SessionRecord, SessionState, SessionSummary, SessionView, Settings, SimResult, TodayPicks,
+  FollowupState, PhaseKey, Problem, ProblemSummary, Progress, SessionRecord, SessionState, SessionSummary, SessionView, Settings, SimResult, TodayPicks,
 } from '../../shared/types.ts';
 import { toPublicProblem } from '../problems/bank.ts';
 import { followupDirName, type Judge } from '../judge/judges.ts';
@@ -10,10 +11,12 @@ import type { SimOptions } from '../sim/verilator.ts';
 import { applyGateResult } from './gate.ts';
 import { scorePhases } from './scoring.ts';
 import { clockEnd, loadPresence, markSeen } from './presence.ts';
+import { progressOf } from './progress.ts';
 import { buildRecord } from './record.ts';
-import { createSessionDir, listStateDirs, loadState, saveState } from './store.ts';
+import { finishedAt, goldMisses, standingOf, type FinishedRun } from './standing.ts';
+import { createSessionDir, listStateDirs, listStates, loadState, saveState } from './store.ts';
 import { computeTimes } from './timer.ts';
-import { pickToday } from './today.ts';
+import { pickToday, type ProblemRecord } from './today.ts';
 
 export class PhaseError extends Error { name = 'PhaseError'; }
 export class ValidationError extends Error { name = 'ValidationError'; }
@@ -45,8 +48,10 @@ export interface Engine {
   /** The user's work so far: graded whiteboard rounds, testbench runs, follow-ups reached. NotFoundError for an unknown id. */
   record(id: string): SessionRecord;
   listProblems(): ProblemSummary[];
-  /** The banner picks: a never-tried problem (stable for the local day) and the weakest earlier result to review. */
+  /** The Today picks: a problem with no finished session (stable for the local day) and the weakest last finished run to review. */
   today(): TodayPicks;
+  /** The streak and the practice calendar, over every finished session, in the bank or not. */
+  progress(): Progress;
   listSessions(): SessionSummary[];
   /**
    * Moves every session of one problem into <sessionsDir>/_deleted/ (moved, never erased), which resets
@@ -184,10 +189,16 @@ export function createEngine(d: EngineDeps): Engine {
     if (current !== undefined) {
       const f = problem.followups[current];
       currentFollowup = { index: current, id: f.id, type: f.type, title: f.title, prompt: f.prompt };
-      if (f.type === 'code') currentFollowup.starterCode = starterCode(dir, raw, current);
+      if (f.type === 'code') {
+        currentFollowup.topModule = f.topModule ?? problem.meta.topModule;
+        currentFollowup.starterCode = starterCode(dir, raw, current);
+      }
     }
     const now = d.now();
     const t = computeTimes(raw.events, now, loadPresence(dir).away);
+    const scores = scorePhases(raw, problem.rubric);
+    const run = { state: raw, scores, totalActiveMs: t.totalActiveMs };
+    const { suggestedMinutes } = problem.meta;
     return {
       state,
       problem: toPublicProblem(problem),
@@ -195,11 +206,12 @@ export function createEngine(d: EngineDeps): Engine {
       times: {
         byPhase: t.byPhase,
         totalActiveMs: t.totalActiveMs,
-        overtime: t.totalActiveMs > problem.meta.suggestedMinutes * 60_000,
+        overtime: t.totalActiveMs > suggestedMinutes * 60_000,
         pausedForAi: t.aiOpen,
         computedAt: now,
       },
-      scores: scorePhases(raw, problem.rubric),
+      scores,
+      ...(done ? { result: { standing: standingOf(run, suggestedMinutes), goldMisses: goldMisses(run, suggestedMinutes) } } : {}),
     };
   }
 
@@ -208,6 +220,15 @@ export function createEngine(d: EngineDeps): Engine {
     const dir = join(s.sessionsDir, name);
     const p = loadPresence(dir);
     return computeTimes(st.events, clockEnd(p, now, p.lastSeenAt === undefined ? lastActionAt(dir, st) : undefined), p.away);
+  };
+
+  /** One problem's sessions, newest first, and its finished runs in the same order (so finished[0] decides its standing). */
+  const runsOf = (p: Problem, states: ReturnType<typeof listStateDirs>, now: number): { mine: SessionState[]; finished: FinishedRun[] } => {
+    const mine = states.filter((f) => f.state.problemId === p.meta.id);
+    const finished = mine.filter((f) => f.state.phase === 'done').map((f) => ({
+      state: f.state, scores: scorePhases(f.state, p.rubric), totalActiveMs: timesOf(f.name, f.state, now).totalActiveMs,
+    }));
+    return { mine: mine.map((f) => f.state), finished };
   };
 
   const view = (id: string): SessionView => {
@@ -383,23 +404,40 @@ export function createEngine(d: EngineDeps): Engine {
       const now = d.now();
       const states = listStateDirs(s.sessionsDir);
       return d.problems.map((p) => {
-        const mine = states.filter((f) => f.state.problemId === p.meta.id);
-        const doneTimes = mine.filter((f) => f.state.phase === 'done' && !gaveUpAny(f.state)).map((f) => timesOf(f.name, f.state, now).totalActiveMs);
-        const summary: ProblemSummary = { meta: p.meta, attempts: mine.length };
-        if (mine.length) summary.lastPracticedAt = mine[0].state.createdAt;
+        const { mine, finished } = runsOf(p, states, now);
+        const doneTimes = finished.filter((r) => !gaveUpAny(r.state)).map((r) => r.totalActiveMs);
+        const latest = finished.at(0);
+        const summary: ProblemSummary = {
+          meta: p.meta, attempts: mine.length, standing: standingOf(latest, p.meta.suggestedMinutes), finishedSessions: finished.length,
+        };
+        if (mine.length) summary.lastPracticedAt = mine[0].createdAt;
         if (doneTimes.length) summary.bestTotalMs = Math.min(...doneTimes);
+        if (latest) {
+          const average = averageOf(latest.scores);
+          if (average !== undefined) summary.lastAverageScore = average;
+          summary.lastFinishedAt = new Date(finishedAt(latest.state)).toISOString();
+        }
+        if (mine.length && mine[0].phase !== 'done') summary.resumeSessionId = mine[0].id;
         return summary;
       });
     },
 
     today() {
+      const now = d.now();
       const states = listStateDirs(s.sessionsDir);
-      const records = d.problems.map((p) => {
-        const latest = states.find((f) => f.state.problemId === p.meta.id);
-        return { problemId: p.meta.id, latest: latest && { state: latest.state, scores: scorePhases(latest.state, p.rubric) } };
+      const records = d.problems.map((p): ProblemRecord => {
+        const { mine, finished } = runsOf(p, states, now);
+        const latest = finished.at(0);
+        return {
+          problemId: p.meta.id,
+          latest: latest && { state: latest.state, scores: latest.scores, standing: standingOf(latest, p.meta.suggestedMinutes) },
+          lastStartedAt: mine.at(0)?.createdAt,
+        };
       });
-      return pickToday(records, d.now());
+      return pickToday(records, now);
     },
+
+    progress: () => progressOf(listStates(s.sessionsDir).filter((st) => st.phase === 'done').map(finishedAt), d.now()),
 
     sessionFile(id, rel) {
       const dir = resolve(seen(id)); // absolute, so the containment check below holds for a relative sessionsDir

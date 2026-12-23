@@ -14,7 +14,7 @@ function doneView(o: { completedWithHints: boolean; appealed: boolean; overtime:
         { id: '02-np2', type: 'discussion', attempts: 1, passed: true, score: 3, feedback: 'Covered the wrap.', referencePoints: ['Compare against DEPTH-1 explicitly.'] },
       ],
     },
-    problem: { meta: { id: 'mini', title: 'Mini FIFO', difficulty: 'easy', tags: [], companies: [], suggestedMinutes: 30, topModule: 'm' }, statement: '', followupCount: 2 },
+    problem: { meta: { id: 'mini', title: 'Mini FIFO', difficulty: 'easy', tags: [], companies: [], suggestedMinutes: 30, topModule: 'm', block: 'logic', mark: 'X' }, statement: '', followupCount: 2 },
     times: {
       byPhase: { whiteboard: { activeMs: 300_000, aiWaitMs: 40_000 }, rtl: { activeMs: 900_000, aiWaitMs: 0 } },
       totalActiveMs: 1_900_000, overtime: o.overtime, pausedForAi: false, computedAt: 0,

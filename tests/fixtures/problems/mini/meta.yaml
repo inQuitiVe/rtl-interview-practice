@@ -1,6 +1,8 @@
 id: mini
 title: Mini counter
 difficulty: easy
+block: logic
+mark: MINI
 tags: [test, counter]
 suggestedMinutes: 10
 topModule: dummy

@@ -1,6 +1,13 @@
 export type Difficulty = 'easy' | 'medium' | 'hard';
+/** The blocks of the die; labels and order are in shared/blocks.ts. */
+export type BlockId = 'io' | 'clock' | 'flow' | 'arb' | 'mem' | 'logic';
 export interface CompanyRef { name: string; source: string; note?: string }
-export interface ProblemMeta { id: string; title: string; difficulty: Difficulty; tags: string[]; companies: CompanyRef[]; suggestedMinutes: number; topModule: string }
+export interface ProblemMeta {
+  id: string; title: string; difficulty: Difficulty; tags: string[]; companies: CompanyRef[]; suggestedMinutes: number; topModule: string;
+  block: BlockId;
+  /** The short name on the problem's cell: 1 to 6 characters, unique in the bank. */
+  mark: string;
+}
 export interface WhiteboardPoint { id: string; level: 'must' | 'plus'; point: string; hints: string[] }
 export interface ReviewPoint { id: string; point: string }
 export interface Rubric { whiteboard: WhiteboardPoint[]; code_review: ReviewPoint[] }
@@ -34,11 +41,21 @@ export interface SessionState {
   whiteboard: WhiteboardState; rtl: RtlState; review?: CodeReviewResult; followups: FollowupState[];
 }
 
+/**
+ * How a problem's cell stands on the die, from its latest finished session: no such session, RTL passed,
+ * RTL passed with nothing to improve, or RTL not passed / a follow-up given up. Computed in server/sessions/standing.ts.
+ */
+export type Standing = 'unplaced' | 'placed' | 'gold' | 'hot';
+/** One reason a finished session is not gold. */
+export type GoldMiss = 'rtl-not-passed' | 'followup-gave-up' | 'overtime' | 'whiteboard-help' | 'low-average';
+
 export interface PhaseScores { whiteboard?: number; rtl?: number; review?: number; followups: (number | undefined)[] }
 export interface SessionView {
   state: SessionState; // whiteboard.observations is [] unless phase === 'done'
   problem: PublicProblem;
-  currentFollowup?: { index: number; id: string; type: 'code' | 'discussion'; title: string; prompt: string; starterCode?: string };
+  currentFollowup?: { index: number; id: string; type: 'code' | 'discussion'; title: string; prompt: string;
+    /** Only for code: the module the follow-up asks for, and the code its editor opens with. */
+    topModule?: string; starterCode?: string };
   times: {
     byPhase: Partial<Record<PhaseKey, PhaseTime>>; totalActiveMs: number; overtime: boolean;
     /** An AI call is running, or the last one failed and no retry has succeeded yet: the clock is paused. */
@@ -47,12 +64,26 @@ export interface SessionView {
     computedAt: number;
   };
   scores: PhaseScores;
+  /** What this session did to the cell; only when phase === 'done'. */
+  result?: { standing: Standing; goldMisses: GoldMiss[] };
 }
-export interface ProblemSummary { meta: ProblemMeta; attempts: number; lastPracticedAt?: string; bestTotalMs?: number }
+export interface ProblemSummary {
+  meta: ProblemMeta; attempts: number; lastPracticedAt?: string; bestTotalMs?: number;
+  standing: Standing;
+  finishedSessions: number;
+  /** Average phase score of the latest finished session. */
+  lastAverageScore?: number;
+  /** ISO time at which the latest finished session reached `done`. */
+  lastFinishedAt?: string;
+  /** The newest session, when it is unfinished. */
+  resumeSessionId?: string;
+}
 export type ReviewReason = 'rtl-gave-up' | 'rtl-not-passed' | 'followup-gave-up' | 'whiteboard-help' | 'scores';
-export interface ReviewPick { problemId: string; reason: ReviewReason; averageScore?: number; lastPracticedAt: string }
-/** The main page's "Today" banner: one never-tried problem and one to review. */
+export interface ReviewPick { problemId: string; reason: ReviewReason; averageScore?: number; lastPracticedAt: string; standing: Standing }
+/** The home page's "Today" card: one problem with no finished session and one to review. */
 export interface TodayPicks { newProblemId?: string; review?: ReviewPick }
+/** `days`: 70 entries, oldest first, the last one is `today`. Days are 'YYYY-MM-DD' in the server's local time. */
+export interface Progress { today: string; streakDays: number; lastFinishedDay?: string; days: { day: string; finished: number }[] }
 export interface SessionSummary {
   id: string; problemId: string; title: string; createdAt: string; phase: PhaseKey;
   totalActiveMs: number; whiteboardRounds: number; rtlAttempts: number; flags: string[];

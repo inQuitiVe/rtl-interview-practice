@@ -1,6 +1,8 @@
 id: refresh-ctrl
 title: DRAM Refresh Scheduler
 difficulty: medium
+block: mem
+mark: REFR
 tags: [memory, timing]
 suggestedMinutes: 30
 topModule: refresh_ctrl

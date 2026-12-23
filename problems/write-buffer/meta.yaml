@@ -1,6 +1,8 @@
 id: write-buffer
 title: Write Buffer with Read Forwarding
 difficulty: hard
+block: mem
+mark: WRBUF
 tags: [memory, hazard]
 suggestedMinutes: 40
 topModule: write_buffer

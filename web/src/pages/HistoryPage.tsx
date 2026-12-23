@@ -1,18 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { Standing } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 import { phaseLabel } from '../components/PhaseTimer.tsx';
+import { StandingMark } from '../components/StandingMark.tsx';
 import { flagLabel, groupSessionsByProblem, type ProblemHistory } from '../lib/history.ts';
 import { formatElapsed } from '../lib/timer.ts';
 
 export function HistoryPage() {
   const [groups, setGroups] = useState<ProblemHistory[] | null>(null);
+  // By problem id; a problem that is no longer in the bank has none.
+  const [standings, setStandings] = useState<Record<string, Standing>>({});
   const [error, setError] = useState<string | null>(null);
   // Per problem: a delete in progress, and the server's message if one failed.
   const [deleting, setDeleting] = useState<Record<string, boolean>>({});
   const [deleteErrors, setDeleteErrors] = useState<Record<string, string>>({});
 
-  const load = () => api.listSessions().then((list) => setGroups(groupSessionsByProblem(list)), (e: Error) => setError(e.message));
+  const load = () => {
+    api.listProblems().then((list) => setStandings(Object.fromEntries(list.map((p) => [p.meta.id, p.standing]))), () => {});
+    return api.listSessions().then((list) => setGroups(groupSessionsByProblem(list)), (e: Error) => setError(e.message));
+  };
   useEffect(() => {
     void load();
   }, []);
@@ -40,13 +47,13 @@ export function HistoryPage() {
       {!groups && !error && <p>Loading…</p>}
       {groups?.length === 0 && (
         <p>
-          No sessions yet. Start one from <Link to="/">Problems</Link>.
+          No sessions yet. Start one from <Link to="/">the floorplan</Link>.
         </p>
       )}
       {groups?.map((g) => (
         <div key={g.problemId} className="history-group">
           <div className="history-head">
-            <h2>{g.title}</h2>
+            <h2>{standings[g.problemId] && <StandingMark standing={standings[g.problemId]} />} {g.title}</h2>
             <button className="secondary" onClick={() => void deleteRecords(g)} disabled={deleting[g.problemId] ?? false}>
               Delete records
             </button>
@@ -75,8 +82,8 @@ export function HistoryPage() {
                 return (
                   <tr key={s.id} className={best ? 'best' : undefined}>
                     <td>{new Date(s.createdAt).toLocaleString()}</td>
-                    <td>
-                      {formatElapsed(s.totalActiveMs)} {best && <span className="badge easy">best</span>}
+                    <td className="num">
+                      {formatElapsed(s.totalActiveMs)} {best && <span className="ok">best</span>}
                     </td>
                     <td>{done ? 'Done' : `In progress (${phaseLabel(s.phase)})`}</td>
                     <td>{s.whiteboardRounds}</td>

@@ -1,14 +1,16 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { RtlEditor } from '../../web/src/components/RtlEditor.tsx';
 
 const fakeMonaco = { KeyMod: { CtrlCmd: 2048 }, KeyCode: { Enter: 3 } };
+let editorProps: Record<string, unknown> = {};
 const container = document.createElement('div');
 const fakeEditor = { addCommand: vi.fn(), getContainerDomNode: () => container };
 
 vi.mock('../../web/src/lib/monaco.ts', () => ({}));
 vi.mock('@monaco-editor/react', () => ({
   default: (props: { onMount?: (e: unknown, m: unknown) => void }) => {
+    editorProps = props as Record<string, unknown>;
     useEffect(() => {
       props.onMount?.(fakeEditor, fakeMonaco);
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -20,6 +22,16 @@ vi.mock('@monaco-editor/react', () => ({
 beforeEach(() => fakeEditor.addCommand.mockClear());
 
 describe('RtlEditor', () => {
+  it('is dark, names its file, and can be read-only', () => {
+    const { rerender } = render(<RtlEditor value="x" onChange={() => {}} fileName="fifo.sv" readOnly />);
+    expect(screen.getByText('fifo.sv')).toBeTruthy();
+    expect(editorProps.theme).toBe('vs-dark');
+    expect(editorProps.options).toMatchObject({ readOnly: true });
+    rerender(<RtlEditor value="x" onChange={() => {}} />);
+    expect(screen.queryByText('fifo.sv')).toBeNull();
+    expect(editorProps.options).toMatchObject({ readOnly: false });
+  });
+
   it('the code editor binds Cmd/Ctrl+Enter and runs the latest handler', () => {
     const first = vi.fn(), second = vi.fn();
     const { rerender } = render(<RtlEditor value="" onChange={() => {}} onRun={first} />);

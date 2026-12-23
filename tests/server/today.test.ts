@@ -13,7 +13,8 @@ function rec(problemId: string, at?: Date, o: RecOpts = {}): ProblemRecord {
     rtl: { attempts: 1, passed: o.rtlPassed !== false, lintWarnings: [], gaveUp: o.rtlGaveUp },
     followups: o.followupGaveUp ? [{ id: 'f', type: 'code', attempts: 1, passed: false, gaveUp: true }] : [],
   };
-  return { problemId, latest: { state, scores: { rtl: 5, followups: [], ...o.scores } } };
+  const standing = o.rtlPassed === false || o.followupGaveUp ? 'hot' as const : 'gold' as const;
+  return { problemId, latest: { state, scores: { rtl: 5, followups: [], ...o.scores }, standing }, lastStartedAt: at.toISOString() };
 }
 
 const NOW = new Date(2026, 11, 8, 12, 0).getTime();
@@ -76,11 +77,28 @@ describe('pickToday', () => {
   it('review: among good results the lowest average wins, then the one practiced longest ago', () => {
     const low = rec('low', daysAgo(2), { scores: { whiteboard: 3, rtl: 4, followups: [] } });
     const high = rec('high', daysAgo(9), { scores: { whiteboard: 5, rtl: 4, followups: [] } });
-    expect(pickToday([high, low], NOW).review).toEqual({ problemId: 'low', reason: 'scores', averageScore: 3.5, lastPracticedAt: daysAgo(2).toISOString() });
+    expect(pickToday([high, low], NOW).review).toEqual({ problemId: 'low', reason: 'scores', averageScore: 3.5, lastPracticedAt: daysAgo(2).toISOString(), standing: 'gold' });
     const older = rec('older', daysAgo(9), { scores: { whiteboard: 3, rtl: 4, followups: [] } });
     expect(pickToday([low, older], NOW).review?.problemId).toBe('older');
   });
 
   it('review: none when nothing was tried before today', () =>
     expect(pickToday([rec('a'), rec('b', new Date(2026, 11, 8, 9))], NOW).review).toBeUndefined());
+
+  it('an abandoned session never makes a hot spot', () => {
+    // gold run 7 days ago, then an unfinished session 3 days ago: the engine passes the gold run as `latest`
+    const r = { ...rec('a', daysAgo(7)), lastStartedAt: daysAgo(3).toISOString() };
+    expect(pickToday([r], NOW).review).toMatchObject({ problemId: 'a', reason: 'scores', standing: 'gold' });
+  });
+
+  it('a problem with only an abandoned session is still a new candidate', () =>
+    expect(pickToday([{ problemId: 'a', lastStartedAt: daysAgo(2).toISOString() }], NOW).newProblemId).toBe('a'));
+
+  it('a session started today keeps its problem out of the review pick', () => {
+    const r = { ...rec('a', daysAgo(7), { rtlPassed: false }), lastStartedAt: new Date(NOW).toISOString() };
+    expect(pickToday([r], NOW).review).toBeUndefined();
+  });
+
+  it('the review pick carries the standing', () =>
+    expect(pickToday([rec('a', daysAgo(2), { rtlPassed: false })], NOW).review?.standing).toBe('hot'));
 });

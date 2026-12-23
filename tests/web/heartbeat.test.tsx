@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { SessionView } from '../../shared/types.ts';
 import { api } from '../../web/src/api.ts';
@@ -56,6 +56,7 @@ describe('session page heartbeat', () => {
     const beat = vi.spyOn(api, 'heartbeat').mockResolvedValue({ away: false });
     renderAt('/session/S1');
     await screen.findByRole('button', { name: 'Run testbench' });
+    await act(async () => {}); // the button can be on screen before React has run the effect that listens
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(beat).toHaveBeenCalledTimes(1);

@@ -2,18 +2,25 @@ import Editor from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
 import '../lib/monaco.ts';
 
-interface Props { value: string; onChange: (v: string) => void; height?: string; onRun?: () => void }
+interface Props {
+  value: string; onChange: (v: string) => void; height?: string; onRun?: () => void;
+  readOnly?: boolean;
+  /** Shown on a tab over the code. */
+  fileName?: string;
+}
 
-export function RtlEditor({ value, onChange, height = '55vh', onRun }: Props) {
+export function RtlEditor({ value, onChange, height = '55vh', onRun, readOnly = false, fileName }: Props) {
   const onRunRef = useRef(onRun);
   onRunRef.current = onRun;
   const removeRepeatGuard = useRef<(() => void) | null>(null);
   useEffect(() => () => { removeRepeatGuard.current?.(); removeRepeatGuard.current = null; }, []);
   return (
-    <div className="editor">
+    <div className="editor-pane">
+      {fileName && <span className="editor-file">{fileName}</span>}
       <Editor
         height={height}
         language="systemverilog"
+        theme="vs-dark"
         value={value}
         onChange={(v) => onChange(v ?? '')}
         onMount={(editor, monaco) => {
@@ -28,7 +35,7 @@ export function RtlEditor({ value, onChange, height = '55vh', onRun }: Props) {
           node.addEventListener('keydown', guard, true);
           removeRepeatGuard.current = () => node.removeEventListener('keydown', guard, true);
         }}
-        options={{ minimap: { enabled: false }, fontSize: 13, tabSize: 2, insertSpaces: true, scrollBeyondLastLine: false, automaticLayout: true }}
+        options={{ readOnly, minimap: { enabled: false }, fontSize: 13, tabSize: 2, insertSpaces: true, scrollBeyondLastLine: false, automaticLayout: true }}
       />
     </div>
   );

@@ -1,6 +1,8 @@
 id: debounce
 title: Button Debouncer
 difficulty: easy
+block: io
+mark: DEBNC
 tags: [cdc, filter]
 suggestedMinutes: 25
 topModule: debounce

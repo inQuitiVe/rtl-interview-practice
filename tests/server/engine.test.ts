@@ -8,6 +8,7 @@ import { loadProblem } from '../../server/problems/bank.ts';
 import { ClaudeError } from '../../server/judge/claude.ts';
 import type { Judge } from '../../server/judge/judges.ts';
 import { BusyError, NotFoundError, PhaseError, ValidationError, createEngine, type Engine, type EngineDeps } from '../../server/sessions/engine.ts';
+import { localDay } from '../../server/sessions/today.ts';
 import type { SimOptions } from '../../server/sim/verilator.ts';
 
 const problem = loadProblem('tests/fixtures/problems', 'mini');
@@ -32,6 +33,36 @@ const openFor = (ms: number) => {
     eng.heartbeat(id);
   }
 };
+
+/**
+ * Starts and finishes a session of `mini`, a second after the last clock reading. The defaults give gold
+ * (whiteboard 5, RTL 5, review 4, follow-ups 5 and 3); each option adds one weak spot. Returns its id.
+ */
+async function finishSession(o: { appeal?: boolean; rtlRuns?: number; giveUpFollowup?: boolean; activeMinutes?: number } = {}): Promise<string> {
+  clock += 1000;
+  const sid = (await eng.start('mini')).state.id;
+  if (o.appeal) {
+    judge.whiteboard.mockResolvedValueOnce({ missing: ['A'], satisfied: [], observations: '' });
+    await eng.submitWhiteboard(sid, wbInput);
+    await eng.appeal(sid);
+  } else {
+    await eng.submitWhiteboard(sid, wbInput);
+  }
+  for (let n = 1; n < (o.rtlRuns ?? 1); n++) {
+    simulate.mockImplementationOnce(failSim);
+    await eng.submitRtl(sid, 'BAD');
+  }
+  await eng.submitRtl(sid, 'GOOD');
+  await eng.runReview(sid);
+  if (o.giveUpFollowup) await eng.giveUp(sid, 'followup-0');
+  else await eng.submitFollowup(sid, 0, { code: 'GOOD2' });
+  for (let left = (o.activeMinutes ?? 0) * 60_000; left > 0; left -= 30_000) {
+    clock += Math.min(30_000, left);
+    eng.heartbeat(sid);
+  }
+  await eng.submitFollowup(sid, 1, { answer: 'a' });
+  return sid;
+}
 
 beforeEach(async () => {
   sessionsDir = mkdtempSync(join(tmpdir(), 'engine-sessions-'));
@@ -267,7 +298,7 @@ describe('engine', () => {
     expect(existsSync(join(sessionsDir, '_deleted', id, 'state.json'))).toBe(true);
     expect(existsSync(join(sessionsDir, '_deleted', second, 'state.json'))).toBe(true);
     expect(eng.listSessions()).toEqual([]);
-    expect(eng.listProblems()).toEqual([{ meta: problem.meta, attempts: 0 }]);
+    expect(eng.listProblems()).toEqual([{ meta: problem.meta, attempts: 0, standing: 'unplaced', finishedSessions: 0 }]);
     expect(eng.deleteProblemSessions('mini')).toEqual({ deleted: 0 });
   });
 
@@ -318,6 +349,20 @@ describe('engine', () => {
     expect(eng.listSessions()[0].flags).toContain('gave-up-rtl');
   });
 
+  it("a code follow-up names its own module, or the problem's when it has none", async () => {
+    const own = problem.followups[0].topModule;
+    try {
+      problem.followups[0].topModule = 'dummy_v2';
+      await passWhiteboard();
+      expect((await eng.giveUp(id, 'rtl')).currentFollowup!.topModule).toBe('dummy_v2');
+      problem.followups[0].topModule = undefined;
+      expect(eng.view(id).currentFollowup!.topModule).toBe('dummy');
+      expect((await eng.giveUp(id, 'followup-0')).currentFollowup).not.toHaveProperty('topModule'); // a discussion
+    } finally {
+      problem.followups[0].topModule = own;
+    }
+  });
+
   it('giving up on RTL before any run leaves the follow-up without starter code', async () => {
     await passWhiteboard();
     expect((await eng.giveUp(id, 'rtl')).currentFollowup!.starterCode).toBeUndefined();
@@ -361,10 +406,23 @@ describe('engine', () => {
     expect(v.state.followups[0].gaveUp).toBeFalsy();
   });
 
-  it('today: a problem practiced today is neither new nor up for review; the next day it is up for review', async () => {
+  it('today: an unfinished session leaves its problem new; one finished today is neither; the next day it is up for review', async () => {
+    expect(eng.today()).toEqual({ newProblemId: 'mini' }); // only the unfinished session of beforeEach
+    const sid = await finishSession();
     expect(eng.today()).toEqual({});
     clock += 24 * 3_600_000;
-    expect(eng.today()).toEqual({ review: { problemId: 'mini', reason: 'rtl-not-passed', lastPracticedAt: eng.view(id).state.createdAt } });
+    expect(eng.today()).toEqual({
+      review: { problemId: 'mini', reason: 'scores', averageScore: 4.4, lastPracticedAt: eng.view(sid).state.createdAt, standing: 'gold' },
+    });
+  });
+
+  it('today: abandoning a problem whose last finished run was gold makes no hot spot', async () => {
+    const sid = await finishSession();
+    clock += 24 * 3_600_000;
+    await eng.start('mini');
+    expect(eng.today()).toEqual({}); // started today
+    clock += 24 * 3_600_000;
+    expect(eng.today().review).toMatchObject({ reason: 'scores', standing: 'gold', lastPracticedAt: eng.view(sid).state.createdAt });
   });
 
   it('today offers a problem with no sessions as new', () => {
@@ -376,5 +434,81 @@ describe('engine', () => {
     const other = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [], judge, simulate, lint, now: () => clock });
     clock += 24 * 3_600_000;
     expect(other.today()).toEqual({});
+  });
+
+  it('standing follows the latest finished session', async () => {
+    await finishSession();
+    expect(eng.listProblems()[0]).toMatchObject({ standing: 'gold', finishedSessions: 1 });
+    const worse = await finishSession({ rtlRuns: 8 });
+    expect(eng.listProblems()[0]).toMatchObject({ standing: 'placed', finishedSessions: 2 });
+    expect(eng.listProblems()[0].lastAverageScore).toBeCloseTo(3.6);
+    expect(eng.view(worse).result).toEqual({ standing: 'placed', goldMisses: ['low-average'] });
+  });
+
+  it('the view of a finished session names every weak spot, and the listing agrees', async () => {
+    const sid = await finishSession({ appeal: true, giveUpFollowup: true, activeMinutes: 11 });
+    expect(eng.view(sid).result).toEqual({ standing: 'hot', goldMisses: ['followup-gave-up', 'overtime', 'whiteboard-help'] });
+    expect(eng.listProblems()[0].standing).toBe('hot');
+  });
+
+  it('an unfinished newer session changes no standing and is resumable', async () => {
+    await finishSession();
+    clock += 1000;
+    const open = (await eng.start('mini')).state.id;
+    expect(eng.listProblems()[0]).toMatchObject({ standing: 'gold', resumeSessionId: open });
+    expect(eng.view(open).result).toBeUndefined();
+  });
+
+  it('an unfinished session older than the latest finished one is not resumable', async () => {
+    // `id` from beforeEach is unfinished and older
+    await finishSession();
+    expect(eng.listProblems()[0].resumeSessionId).toBeUndefined();
+  });
+
+  it('an abandoned-only problem is not placed and resumable', () =>
+    expect(eng.listProblems()[0]).toMatchObject({ standing: 'unplaced', finishedSessions: 0, resumeSessionId: id }));
+
+  it('ignores sessions of problems that are not in the bank', async () => {
+    const sid = await finishSession({ rtlRuns: 8 });
+    const goneId = '2026-12-08T090000_gone';
+    cpSync(dirOf(sid), dirOf(goneId), { recursive: true });
+    const state = JSON.parse(readFileSync(join(dirOf(goneId), 'state.json'), 'utf8'));
+    writeFileSync(join(dirOf(goneId), 'state.json'), JSON.stringify({ ...state, id: goneId, problemId: 'gone', createdAt: '2026-12-08T09:00:00.000Z' }));
+    expect(eng.listProblems()).toHaveLength(1);
+    expect(eng.listProblems()[0]).toMatchObject({ meta: { id: 'mini' }, standing: 'placed', finishedSessions: 1 });
+  });
+
+  it('lastFinishedAt is the time the session reached done', async () => {
+    await finishSession({ activeMinutes: 5 });
+    const doneAt = clock;
+    clock += 3_600_000;
+    expect(eng.listProblems()[0].lastFinishedAt).toBe(new Date(doneAt).toISOString());
+  });
+
+  it('progress: a session counts on the day it finished, not the day it started', async () => {
+    await passWhiteboard();
+    await eng.submitRtl(id, 'GOOD');
+    await eng.runReview(id);
+    await eng.submitFollowup(id, 0, { code: 'GOOD2' });
+    const started = localDay(clock);
+    clock += 2 * 24 * 3_600_000;
+    await eng.submitFollowup(id, 1, { answer: 'a' });
+    const p = eng.progress();
+    expect(p).toMatchObject({ today: localDay(clock), lastFinishedDay: localDay(clock), streakDays: 1 });
+    expect(p.days.at(-1)!.finished).toBe(1);
+    expect(p.days.find((d) => d.day === started)!.finished).toBe(0);
+  });
+
+  it('progress falls back to the start time for a session with no events, in the bank or not', () => {
+    const state = JSON.parse(readFileSync(join(dirOf(id), 'state.json'), 'utf8'));
+    for (const problemId of ['mini', 'gone']) {
+      const sid = `2026-12-05T090000_${problemId}`;
+      mkdirSync(dirOf(sid));
+      writeFileSync(join(dirOf(sid), 'state.json'), JSON.stringify({ ...state, id: sid, problemId, createdAt: '2026-12-05T09:00:00.000Z', phase: 'done', events: [] }));
+    }
+    const day = localDay(Date.parse('2026-12-05T09:00:00.000Z'));
+    expect(eng.progress().days.find((d) => d.day === day)!.finished).toBe(2);
+    expect(eng.progress().lastFinishedDay).toBe(day);
+    expect(eng.listProblems()[0]).toMatchObject({ finishedSessions: 1, lastFinishedAt: '2026-12-05T09:00:00.000Z' });
   });
 });

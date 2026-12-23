@@ -1,6 +1,8 @@
 id: clock-switch
 title: Glitch-Free Clock Switch
 difficulty: medium
+block: clock
+mark: CKSW
 tags: [clocking]
 suggestedMinutes: 30
 topModule: clk_switch

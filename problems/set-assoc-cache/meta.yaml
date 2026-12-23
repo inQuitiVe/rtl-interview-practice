@@ -1,6 +1,8 @@
 id: set-assoc-cache
 title: Set-Associative Write-Back Cache
 difficulty: hard
+block: mem
+mark: SETC
 tags: [cache, memory]
 suggestedMinutes: 45
 topModule: sa_cache
