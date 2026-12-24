@@ -24,8 +24,10 @@ function writeResult(path: string, data: unknown): void {
   writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
 }
 
-/** One AI call on the given grader: `claude -p` or `codex exec`, same options, same errors. */
+/** One AI call on the given grader: `claude -p` or `codex exec`, same options, same errors. No AI: none. */
 export function callModel<T>(o: ClaudeCallOptions, s: Settings, choice: GraderChoice): Promise<{ data: T; durationMs: number }> {
+  // The engine opens a self-check instead of calling a judge; `npm run judge` gets here and has to say why it cannot grade.
+  if (choice.provider === 'self') throw new Error('No AI grader is chosen');
   return choice.provider === 'codex' ? callCodex<T>(o, s, choice.model) : callClaude<T>(o, { ...s, model: choice.model });
 }
 

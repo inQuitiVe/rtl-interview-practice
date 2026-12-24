@@ -20,7 +20,11 @@ export type SimStatus = 'pass' | 'fail' | 'compile_error' | 'timeout';
 export interface SimResult { status: SimStatus; tests: TestCaseResult[]; log: string; vcdPath?: string }
 
 export interface WhiteboardJudgeResult { missing: string[]; satisfied: string[]; observations: string }
-export interface CodeReviewResult { score: number; comments: string; met: string[]; unmet: string[] }
+export interface CodeReviewResult {
+  score: number; comments: string; met: string[]; unmet: string[];
+  /** Set when the user checked against the rubric points; `missed` holds the points left unticked. */
+  selfChecked?: true; missed?: string[];
+}
 export interface DiscussionResult { score: number; feedback: string; met: string[]; unmet: string[] }
 
 export type PhaseKey = 'whiteboard' | 'rtl' | 'review' | `followup-${number}` | 'done';
@@ -30,15 +34,20 @@ export interface PhaseTime { activeMs: number; aiWaitMs: number }
 export interface WhiteboardState {
   round: number; passed: boolean; completedWithHints: boolean; appealed: boolean;
   visibleHints: { pointId: string; text: string }[]; revealedPoints: string[]; missingPlus: string[]; observations: string[];
+  /** The latest round was a self-check, not an AI verdict. */
+  selfChecked?: true;
 }
 export interface RtlState { attempts: number; passed: boolean; lastPassingFile?: string; lintWarnings: string[]; gaveUp?: boolean }
 export interface FollowupState {
   id: string; type: 'code' | 'discussion'; attempts: number; passed: boolean; score?: number;
   feedback?: string; referencePoints?: string[]; notes?: string; lastPassingFile?: string; gaveUp?: boolean;
+  selfChecked?: true; missed?: string[];
 }
 export interface SessionState {
   id: string; problemId: string; createdAt: string; phase: PhaseKey; events: TimerEvent[];
   whiteboard: WhiteboardState; rtl: RtlState; review?: CodeReviewResult; followups: FollowupState[];
+  /** A self-check is open on the work just submitted; the phase says which. The clock is paused. */
+  selfCheck?: { step: 'questions' | 'points' };
 }
 
 /**
@@ -50,6 +59,9 @@ export type Standing = 'unplaced' | 'placed' | 'gold' | 'hot';
 export type GoldMiss = 'rtl-not-passed' | 'followup-gave-up' | 'overtime' | 'whiteboard-help' | 'low-average';
 
 export interface PhaseScores { whiteboard?: number; rtl?: number; review?: number; followups: (number | undefined)[] }
+export interface CheckPoint { id: string; point: string; level?: 'must' | 'plus' }
+/** What an open self-check shows. The points are sent only in the second form. */
+export type CheckView = { step: 'questions'; questions: string[] } | { step: 'points'; points: CheckPoint[]; answer?: string };
 export interface SessionView {
   state: SessionState; // whiteboard.observations is [] unless phase === 'done'
   problem: PublicProblem;
@@ -58,12 +70,15 @@ export interface SessionView {
     topModule?: string; starterCode?: string };
   times: {
     byPhase: Partial<Record<PhaseKey, PhaseTime>>; totalActiveMs: number; overtime: boolean;
-    /** An AI call is running, or the last one failed and no retry has succeeded yet: the clock is paused. */
+    /** An AI call is running, or the last one failed and no retry has succeeded yet, or a self-check is open: the clock is paused. */
     pausedForAi: boolean;
     /** The server clock when these times were computed; the page runs its live clock from it. */
     computedAt: number;
   };
   scores: PhaseScores;
+  /** The next submission opens a self-check instead of calling an AI. */
+  selfGraded: boolean;
+  check?: CheckView;
   /** What this session did to the cell; only when phase === 'done'. */
   result?: { standing: Standing; goldMisses: GoldMiss[] };
 }
@@ -90,11 +105,12 @@ export interface SessionSummary {
   totalActiveMs: number; whiteboardRounds: number; rtlAttempts: number; flags: string[];
 }
 
-/** What followed a graded whiteboard round, replayed from its saved AI result. */
+/** What followed a graded whiteboard round, replayed from its saved AI result or self-check. */
 export type RoundOutcome =
   | { kind: 'passed' }
   | { kind: 'hints'; hints: string[]; appealed: boolean }
   | { kind: 'revealed'; points: string[] }
+  | { kind: 'checking' }
   | { kind: 'unknown' };
 /** One graded whiteboard round. `image` is a session file name, absent if the file is gone. */
 export interface WhiteboardRoundRecord { round: number; image?: string; ports: string; tradeoffs: string; outcome: RoundOutcome }
@@ -120,8 +136,8 @@ export interface Settings {
   notesDir: string;
 }
 
-/** Which AI grades: a Claude model through `claude -p`, or a Codex model through `codex exec`. */
-export type GraderProvider = 'claude' | 'codex';
+/** Who grades: the user (self-check), a Claude model through `claude -p`, or a Codex model through `codex exec`. */
+export type GraderProvider = 'self' | 'claude' | 'codex';
 export interface GraderChoice { provider: GraderProvider; model: string }
 export interface GraderModel extends GraderChoice { label: string }
 export interface GraderInfo { current: GraderChoice; models: GraderModel[] }

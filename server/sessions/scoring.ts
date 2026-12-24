@@ -9,12 +9,17 @@ export function attemptsScore(attempts: number): number {
   return 1;
 }
 
+/** Share of rubric points met → 1–5; a list with no points has nothing to miss. */
+export function shareScore(met: number, total: number): number {
+  return total === 0 ? 5 : Math.round(1 + (4 * met) / total);
+}
+
 const ROUND_BASE: Record<number, number> = { 1: 5, 2: 4, 3: 3 };
 
 /**
  * Per-phase 1–5 scores (spec §6.9). A phase that has not finished has no score.
- * Whiteboard: passing round 1/2/3 → 5/4/3 (an appeal keeps the base of its round), revealed after
- * round 3 → 1; then −1 (floor 1) if more than half of the plus points were missed.
+ * Whiteboard: passing round 1/2/3 → 5/4/3 (an appeal keeps the base of its round), completed with
+ * hints → 1; then −1 (floor 1) if more than half of the plus points were missed.
  */
 export function scorePhases(s: SessionState, rubric: Rubric): PhaseScores {
   const wb = s.whiteboard;

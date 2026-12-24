@@ -24,6 +24,19 @@ describe('PhaseTimer', () => {
     expect(screen.getByText('Clock paused until the AI answers')).toBeTruthy();
   });
 
+  it('says it is the user who is checking while a check is open', () => {
+    const open: SessionView = { ...view({ pausedForAi: true }), check: { step: 'questions', questions: [] } };
+    render(<PhaseTimer view={open} waiting={false} />);
+    expect(screen.getByText('Clock paused while you check')).toBeTruthy();
+    expect(screen.queryByText('Clock paused until the AI answers')).toBeNull();
+  });
+
+  it('waits for the user, not the AI, when No AI was chosen after a failed call', () => {
+    render(<PhaseTimer view={{ ...view({ pausedForAi: true }), selfGraded: true }} waiting={false} />);
+    expect(screen.getByText('Clock paused until you submit again')).toBeTruthy();
+    expect(screen.queryByText('Clock paused until the AI answers')).toBeNull();
+  });
+
   it('runs on from the times the server computed when not paused', () => {
     render(<PhaseTimer view={view({ byPhase: { review: { activeMs: 0, aiWaitMs: 0 } }, computedAt: Date.now() - 10_000 })} waiting={false} />);
     expect(screen.getByText('00:10')).toBeTruthy();

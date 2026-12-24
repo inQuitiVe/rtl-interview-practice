@@ -9,6 +9,9 @@ export class GraderChoiceError extends Error {
   name = 'GraderChoiceError';
 }
 
+/** No AI: the user checks the work against the rubric points (self-check spec §4.4). */
+export const SELF_CHECK: GraderModel = { provider: 'self', model: 'self-check', label: 'No AI (self-check)' };
+
 /**
  * Claude CLI aliases: each always points at the newest model of its line. No `fable`: on
  * 2026-12-12 the installed CLI ran it as claude-opus-4-8, the same model as `opus`.
@@ -53,7 +56,7 @@ export async function listCodexModels(s: Settings): Promise<GraderModel[]> {
 function readChoice(path: string): GraderChoice | undefined {
   try {
     const v = JSON.parse(readFileSync(path, 'utf8')) as Partial<GraderChoice>;
-    if ((v.provider === 'claude' || v.provider === 'codex') && typeof v.model === 'string' && v.model) return { provider: v.provider, model: v.model };
+    if ((v.provider === 'self' || v.provider === 'claude' || v.provider === 'codex') && typeof v.model === 'string' && v.model) return { provider: v.provider, model: v.model };
   } catch {
     // Missing or unreadable: use the default.
   }
@@ -61,7 +64,7 @@ function readChoice(path: string): GraderChoice | undefined {
 }
 
 export interface GraderStore {
-  /** The grader for the next AI call. */
+  /** The grader for the next submission. */
   current(): GraderChoice;
   info(): Promise<GraderInfo>;
   /** Saves a choice that is on offer; throws GraderChoiceError otherwise and keeps the old one. */
@@ -70,12 +73,14 @@ export interface GraderStore {
 
 /**
  * The grader chosen in the top bar, remembered in `s.graderFile`. With nothing saved it is Claude
- * with the model from config/settings.json. A saved choice that is no longer offered stays current
- * until another is chosen: its calls then fail with the CLI's own message.
+ * with the model named in config/settings.json, and the self-check when none is named there, so a
+ * fresh checkout needs no AI account. A saved choice that is no longer offered stays current until
+ * another is chosen: its calls then fail with the CLI's own message.
  */
 export function createGraderStore(s: Settings): GraderStore {
-  let choice: GraderChoice = readChoice(s.graderFile) ?? { provider: 'claude', model: s.model ?? 'sonnet' };
-  const models = async () => [...CLAUDE_MODELS, ...(await listCodexModels(s))];
+  let choice: GraderChoice = readChoice(s.graderFile) ??
+    (s.model ? { provider: 'claude', model: s.model } : { provider: SELF_CHECK.provider, model: SELF_CHECK.model });
+  const models = async () => [SELF_CHECK, ...CLAUDE_MODELS, ...(await listCodexModels(s))];
   return {
     current: () => choice,
     async info() {

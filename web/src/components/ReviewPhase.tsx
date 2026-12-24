@@ -1,27 +1,28 @@
 import { useState } from 'react';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
-import { useRecord } from '../lib/useRecord.ts';
 import { DockActions } from './ActionDock.tsx';
 import { LintWarnings } from './LintWarnings.tsx';
-import { RtlEditor } from './RtlEditor.tsx';
+import { PassedCode } from './PassedCode.tsx';
 import { TestResults } from './TestResults.tsx';
 
 interface Props { view: SessionView; onReviewed: (v: SessionView) => void; onView: (v: SessionView) => void; setWaiting: (w: boolean) => void; lastSim: SimResult | null }
 
-/** The RTL passed: the code and its run stay on screen, and the user asks for the AI code review when ready. */
+/** The RTL passed: the code and its run stay on screen, and the user asks for the code review when ready. */
 export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: Props) {
   const id = view.state.id;
-  const { record, error: loadError } = useRecord(id);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<{ message: string; retry: boolean } | null>(null);
 
   async function review() {
     setPending(true);
     setError(null);
-    setWaiting(true);
+    if (!view.selfGraded) setWaiting(true);
     try {
-      onReviewed(await api.runReview(id));
+      const next = await api.runReview(id);
+      // An open check has no result to show yet: the result screen would only say "Code review: —".
+      if (next.check) onView(next);
+      else onReviewed(next);
     } catch (e) {
       const aiFailed = e instanceof ApiError && e.status === 502;
       setError({ message: aiFailed ? 'AI review failed' : (e as Error).message, retry: aiFailed });
@@ -35,15 +36,9 @@ export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: P
   }
 
   const { attempts: runs, lintWarnings } = view.state.rtl;
-  const code = record?.rtl.at(-1)?.code;
-  const missing = loadError ?? (record && code === undefined ? 'the file is missing' : null);
   return (
     <div className="phase">
-      {missing !== null ? (
-        <p className="error">{`Your code could not be loaded: ${missing}`}</p>
-      ) : (
-        <RtlEditor value={code ?? ''} onChange={() => {}} readOnly height="100%" fileName={`${view.problem.meta.topModule}.sv`} />
-      )}
+      <PassedCode view={view} />
       {lastSim?.status === 'pass' ? (
         <TestResults sim={lastSim} sessionId={id} run={runs} lint={lintWarnings} />
       ) : (
@@ -64,7 +59,9 @@ export function ReviewPhase({ view, onReviewed, onView, setWaiting, lastSim }: P
             )}
           </span>
         )}
-        <button onClick={review} disabled={pending}>{pending ? 'Reviewing…' : 'Get code review'}</button>
+        <button onClick={review} disabled={pending}>
+          {view.selfGraded ? (pending ? 'Opening…' : 'Check my code') : pending ? 'Reviewing…' : 'Get code review'}
+        </button>
       </DockActions>
     </div>
   );

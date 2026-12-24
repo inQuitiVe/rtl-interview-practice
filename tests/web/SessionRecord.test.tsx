@@ -43,7 +43,8 @@ describe('Record labels', () => {
     [{ kind: 'passed' }, 'Passed'],
     [{ kind: 'hints', hints: [], appealed: false }, 'Hints shown'],
     [{ kind: 'hints', hints: [], appealed: true }, 'Hints shown, then appealed'],
-    [{ kind: 'revealed', points: [] }, 'Points revealed'],
+    [{ kind: 'revealed', points: [] }, 'Points missed'],
+    [{ kind: 'checking' }, 'Being checked'],
     [{ kind: 'unknown' }, 'Result not saved'],
   ] as [RoundOutcome, string][])('round %j is "%s"', (o, label) => expect(roundLabel(o)).toBe(label));
 });

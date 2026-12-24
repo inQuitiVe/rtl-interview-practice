@@ -46,17 +46,23 @@ export function runResultFromLog(log: string): RunSummary | undefined {
 
 /**
  * What followed round `r`. The session state says how the last round ended, and holds the exact texts it
- * showed when they are still there; every earlier round failed, or the session would have moved on. Only
- * the hint texts of a failed round are rebuilt, by replaying its saved verdict (a round's outcome depends
- * only on its number and verdict). The replay uses the rubric points the verdict names, so a point added
- * to the rubric later never shows a hint the user did not see.
+ * showed when they are still there; every earlier round failed, or the session would have moved on. A
+ * self-checked round kept the questions it asked. They come before an AI result, which `npm run judge` may
+ * have added later for the same round. Otherwise the hint texts of a failed round are rebuilt, by replaying
+ * its saved verdict (a round's outcome depends only on its number and verdict). The replay uses the rubric
+ * points the verdict names, so a point added to the rubric later never shows a hint the user did not see.
  */
 function roundOutcome(dir: string, r: number, state: SessionState, problem: Problem): RoundOutcome {
   const wb = state.whiteboard;
   const last = r === wb.round;
+  if (last && state.selfCheck && state.phase === 'whiteboard') return { kind: 'checking' };
   if (last && wb.completedWithHints) return { kind: 'revealed', points: wb.revealedPoints };
   if (last && wb.passed && !wb.appealed) return { kind: 'passed' };
   if (last && !wb.passed && wb.visibleHints.length > 0) return { kind: 'hints', hints: wb.visibleHints.map((h) => h.text), appealed: false };
+  if (!last) {
+    const asked = readJson<{ questions?: unknown }>(join(dir, `self-check-r${r}.json`))?.questions;
+    if (Array.isArray(asked)) return { kind: 'hints', hints: asked.filter((t): t is string => typeof t === 'string'), appealed: false };
+  }
   const verdict = readJson<WhiteboardJudgeResult>(join(dir, `ai-whiteboard-r${r}.json`));
   if (!verdict || !Array.isArray(verdict.missing) || !Array.isArray(verdict.satisfied)) return { kind: 'unknown' };
   const named = new Set([...verdict.missing, ...verdict.satisfied]);

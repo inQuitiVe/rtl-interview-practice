@@ -117,6 +117,12 @@ label.block textarea { width: 100%; resize: vertical; }
 .hints h3, .results h3 { margin: 0 0 0.4rem; font-size: 1rem; }
 .hints h4, .results h4 { margin: 0.5rem 0 0.3rem; font-size: 0.9rem; }
 .hints ul, .results ul, ul.lint { margin: 0.4rem 0; padding-left: 1.2rem; }
+/* The points of a self-check: a box per row, level with the first line of its text */
+.results ul.checklist { list-style: none; padding-left: 0; }
+.checklist li + li { margin-top: 0.4rem; }
+.checklist label { display: flex; flex-direction: row; align-items: flex-start; gap: 0.6rem; font-size: inherit; color: var(--ink); cursor: pointer; }
+.checklist input { flex: none; width: 1rem; height: 1rem; margin: 0.25rem 0 0; accent-color: var(--ink); }
+.checklist .label { margin-right: 0.5rem; }
 .prompt h2 { margin: 0 0 0.3rem; }
 .prose { white-space: pre-wrap; }
 .flags { display: flex; flex-wrap: wrap; gap: 0.4rem; }

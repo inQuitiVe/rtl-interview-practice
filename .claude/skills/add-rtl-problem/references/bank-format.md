@@ -114,8 +114,9 @@ code_review:
 
 How the app uses them:
 
-- **Whiteboard gate.** The AI sorts every point into satisfied or missing. The user passes when no `must` point is missing. `plus` points change the score only.
-- **Hints.** The AI writes no hints. Round 1 shows `hints[0]` of each missing point, round 2 shows `hints[1]`, and after round 3 the `point` text itself is shown and the session moves on. So the `point` is the answer and the hints must not be.
+- **Whiteboard gate.** The AI, or the user in a self-check, sorts every point into satisfied or missing. The user passes when no `must` point is missing. `plus` points change the score only.
+- **Hints.** The AI writes no hints. After an AI grade, round 1 shows `hints[0]` of each missing point, round 2 shows `hints[1]`, and after round 3 the `point` text itself is shown and the session moves on. So the `point` is the answer and the hints must not be.
+- **Without an AI (self-check).** The hints of every `must` point, missing or not, are shown as questions before the user has seen the points. Then every `point` is shown and the user ticks what their own work covers, for the whiteboard, the code review and a discussion. So a hint must make sense to a user who did not miss the point, and a point must be something a user can judge in their own work.
 - **Code review.** Runs once, on the user's passing RTL of the main problem, against `code_review`. Code follow-ups get no AI review.
 
 A YAML value that contains `: ` must be quoted, or the file does not load.
@@ -123,7 +124,7 @@ A YAML value that contains `: ` must be quoted, or the file does not load.
 ## Follow-ups
 
 - **Order** is the folder name, sorted. A session records follow-ups by position, so a new follow-up takes the next free number. Inserting one in the middle shifts every older record of that problem.
-- **Discussion**: `meta.yaml` has `type: discussion` and `title`. `rubric.yaml` has `points:` (each `id` and `point`), at least one, the bank keeps 3 to 5. The AI scores the user's written answer 1 to 5 against the points.
+- **Discussion**: `meta.yaml` has `type: discussion` and `title`. `rubric.yaml` has `points:` (each `id` and `point`), at least one, the bank keeps 3 to 5. The AI scores the user's written answer 1 to 5 against the points. Without an AI, the score comes from the share of the points the user ticks.
 - **Code**: `meta.yaml` has `type: code`, `title` and its own `topModule`. It needs `tb/` and `ref/` (app start) and mutants (validation). It has no `rubric.yaml`: the file is never read.
 - **Starter code** of a code follow-up is the user's last passing file from the nearest earlier code follow-up, or else from the main problem. If the follow-up should start from the main design but comes after another code follow-up, say so in the first sentence of the prompt.
 

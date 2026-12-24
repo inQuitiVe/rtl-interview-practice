@@ -74,14 +74,14 @@ beforeEach(async () => {
   };
   simulate = vi.fn<EngineDeps['simulate']>(passSim);
   lint = vi.fn<EngineDeps['lint']>(async () => ['%Warning-X: lint']);
-  eng = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [problem], judge, simulate, lint, now: () => clock });
+  eng = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [problem], judge, selfGraded: () => false, simulate, lint, now: () => clock });
   ({ id } = (await eng.start('mini')).state);
 });
 
 describe('engine', () => {
   it('serves session files when sessionsDir is relative, as in config/settings.json', async () => {
     const relDir = relative(process.cwd(), mkdtempSync(join(tmpdir(), 'engine-rel-')));
-    const relEng = createEngine({ settings: { ...loadSettings(), sessionsDir: relDir }, problems: [problem], judge, simulate, lint, now: () => clock });
+    const relEng = createEngine({ settings: { ...loadSettings(), sessionsDir: relDir }, problems: [problem], judge, selfGraded: () => false, simulate, lint, now: () => clock });
     const rid = (await relEng.start('mini')).state.id;
     writeFileSync(join(relDir, rid, 'sim-attempt-1.log'), 'LOG');
     expect(readFileSync(relEng.sessionFile(rid, 'sim-attempt-1.log'), 'utf8')).toBe('LOG');
@@ -427,12 +427,12 @@ describe('engine', () => {
   });
 
   it('today offers a problem with no sessions as new', () => {
-    const fresh = createEngine({ settings: { ...loadSettings(), sessionsDir: mkdtempSync(join(tmpdir(), 'engine-today-')) }, problems: [problem], judge, simulate, lint, now: () => clock });
+    const fresh = createEngine({ settings: { ...loadSettings(), sessionsDir: mkdtempSync(join(tmpdir(), 'engine-today-')) }, problems: [problem], judge, selfGraded: () => false, simulate, lint, now: () => clock });
     expect(fresh.today()).toEqual({ newProblemId: 'mini' });
   });
 
   it('today ignores sessions of problems that are not in the bank', () => {
-    const other = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [], judge, simulate, lint, now: () => clock });
+    const other = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [], judge, selfGraded: () => false, simulate, lint, now: () => clock });
     clock += 24 * 3_600_000;
     expect(other.today()).toEqual({});
   });

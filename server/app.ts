@@ -99,6 +99,19 @@ export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: Gr
   app.get<IdParams>('/api/sessions/:id/record', async (req) => engine.record(req.params.id));
   app.post<IdParams>('/api/sessions/:id/heartbeat', async (req) => engine.heartbeat(req.params.id));
   app.post<IdParams>('/api/sessions/:id/appeal', async (req) => engine.appeal(req.params.id));
+  // The self-check of an open submission: ask for the points, go back to the work, or finish with what was met.
+  const roundBody = body({ round: { type: 'integer' } }, ['round']);
+  app.post<IdParams & { Body: { round: number } }>('/api/sessions/:id/check/points', { schema: roundBody }, async (req) =>
+    engine.showPoints(req.params.id, req.body.round),
+  );
+  app.post<IdParams & { Body: { round: number } }>('/api/sessions/:id/check/revise', { schema: roundBody }, async (req) =>
+    engine.revise(req.params.id, req.body.round),
+  );
+  app.post<IdParams & { Body: { phase: string; round?: number; met: string[] } }>(
+    '/api/sessions/:id/check',
+    { schema: body({ phase: str, round: { type: 'integer' }, met: { type: 'array', items: str } }, ['phase', 'met']) },
+    async (req) => engine.finishCheck(req.params.id, req.body),
+  );
   app.post<IdParams & { Body: { phase: string } }>('/api/sessions/:id/give-up', { schema: body({ phase: str }, ['phase']) }, async (req) =>
     engine.giveUp(req.params.id, req.body.phase),
   );
@@ -119,11 +132,11 @@ export function buildApp(engine: Engine, opts: { staticDir?: string; grader?: Gr
 
   const grader = opts.grader;
   if (grader) {
-    // The grader chosen in the top bar; it applies to the next AI call of any session.
+    // The grader chosen in the top bar; it applies to the next submission of any session.
     app.get('/api/grader', async () => grader.info());
     app.put<{ Body: GraderChoice }>(
       '/api/grader',
-      { schema: body({ provider: { type: 'string', enum: ['claude', 'codex'] }, model: { type: 'string', minLength: 1 } }, ['provider', 'model']) },
+      { schema: body({ provider: { type: 'string', enum: ['self', 'claude', 'codex'] }, model: { type: 'string', minLength: 1 } }, ['provider', 'model']) },
       async (req) => grader.choose({ provider: req.body.provider, model: req.body.model }),
     );
   }

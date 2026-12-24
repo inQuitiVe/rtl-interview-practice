@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { GraderChoice, GraderInfo, GraderModel } from '../../../shared/types.ts';
 import { api } from '../api.ts';
 
-const PROVIDER_NAME = { claude: 'Claude', codex: 'Codex' } as const;
+const PROVIDER_NAME = { self: 'No AI', claude: 'Claude', codex: 'Codex' } as const;
 const keyOf = (c: GraderChoice) => `${c.provider}:${c.model}`;
 function parseKey(key: string): GraderChoice {
   const i = key.indexOf(':');
@@ -10,8 +10,8 @@ function parseKey(key: string): GraderChoice {
 }
 const optionText = (m: GraderModel) => `${PROVIDER_NAME[m.provider]} · ${m.label}`;
 
-/** Top-bar dropdown: which model grades the whiteboard, the code review and discussion answers. */
-export function GraderSelect() {
+/** Top-bar dropdown: who grades the whiteboard, the code review and discussion answers, the user or a model. */
+export function GraderSelect({ onGraderChange }: { onGraderChange?: () => void }) {
   const [info, setInfo] = useState<GraderInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -32,6 +32,7 @@ export function GraderSelect() {
     setError(null);
     try {
       setInfo(await api.chooseGrader(parseKey(key)));
+      onGraderChange?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -49,6 +50,9 @@ export function GraderSelect() {
               {PROVIDER_NAME[info.current.provider]} · {info.current.model} (unavailable)
             </option>
           )}
+          {group('self').map((m) => (
+            <option key={keyOf(m)} value={keyOf(m)}>{m.label}</option>
+          ))}
           <optgroup label="Claude">
             {group('claude').map((m) => (
               <option key={keyOf(m)} value={keyOf(m)}>{optionText(m)}</option>

@@ -30,6 +30,7 @@ const engine = () =>
       codeReview: async () => ({ score: 4, comments: '', met: [], unmet: [] }),
       discussion: async () => ({ score: 3, feedback: '', met: [], unmet: [] }),
     },
+    selfGraded: () => false,
     simulate: async () => ({ status: 'pass', tests: [], log: '' }),
     lint: async () => [],
     now: () => Date.now(),

@@ -23,6 +23,7 @@ const engine = createEngine({
   settings,
   problems,
   judge: createJudge(settings, () => grader.current()),
+  selfGraded: () => grader.current().provider === 'self',
   simulate: runSimulation,
   lint: runLint,
   now: () => Date.now(),

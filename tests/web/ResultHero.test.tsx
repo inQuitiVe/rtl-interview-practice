@@ -48,11 +48,20 @@ it('says where the time went, phase by phase', () => {
   expect(screen.getByRole('img', { name: 'Whiteboard 12:56, RTL 04:58, Code review 00:04, Follow-up 1 10:03' })).toBeTruthy();
   const rows = screen.getAllByRole('listitem').filter((li) => li.closest('.time-rows'));
   expect(rows).toHaveLength(4);
-  expect(rows[0].textContent).toBe('Whiteboard1 round · appealed · AI wait 00:2012:56');
+  expect(rows[0].textContent).toBe('Whiteboard1 round · appealed · grading 00:2012:56');
   expect(rows[1].textContent).toBe('RTL2 testbench runs04:58');
-  expect(rows[2].textContent).toBe('Code reviewAI wait 00:1000:04');
-  expect(rows[3].textContent).toBe('Follow-up 1discussion · AI wait 00:0810:03');
+  expect(rows[2].textContent).toBe('Code reviewgrading 00:1000:04');
+  expect(rows[3].textContent).toBe('Follow-up 1discussion · grading 00:0810:03');
   expect(within(rows[3]).getByRole('img', { name: '2 of 5' })).toBeTruthy();
+});
+
+it('marks the phases the user checked themself', () => {
+  const { whiteboard, review } = finishedView().state;
+  hero({ view: finishedView({ state: { whiteboard: { ...whiteboard, appealed: false, completedWithHints: true, selfChecked: true }, review: { ...review, selfChecked: true } } }) });
+  const rows = screen.getAllByRole('listitem').filter((li) => li.closest('.time-rows'));
+  expect(rows[0].textContent).toBe('Whiteboard1 round · points missed · self-checked · grading 00:2012:56');
+  expect(rows[2].textContent).toBe('Code reviewself-checked · grading 00:1000:04');
+  expect(rows[3].textContent).toBe('Follow-up 1discussion · grading 00:0810:03');
 });
 
 it('a skipped review and a given-up RTL say so', () => {

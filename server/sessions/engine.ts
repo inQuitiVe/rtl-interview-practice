@@ -2,14 +2,15 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { join, resolve, sep } from 'node:path';
 import { averageOf } from '../../shared/scores.ts';
 import type {
-  FollowupState, PhaseKey, Problem, ProblemSummary, Progress, SessionRecord, SessionState, SessionSummary, SessionView, Settings, SimResult, TodayPicks,
+  CheckView, FollowupState, PhaseKey, Problem, ProblemSummary, Progress, ReviewPoint, SessionRecord, SessionState, SessionSummary, SessionView, Settings,
+  SimResult, TodayPicks,
 } from '../../shared/types.ts';
 import { toPublicProblem } from '../problems/bank.ts';
 import { followupDirName, type Judge } from '../judge/judges.ts';
 import { extractSceneText } from '../judge/sceneText.ts';
 import type { SimOptions } from '../sim/verilator.ts';
-import { applyGateResult } from './gate.ts';
-import { scorePhases } from './scoring.ts';
+import { applyGateResult, applySelfCheck, startSelfCheck } from './gate.ts';
+import { scorePhases, shareScore } from './scoring.ts';
 import { clockEnd, loadPresence, markSeen } from './presence.ts';
 import { progressOf } from './progress.ts';
 import { buildRecord } from './record.ts';
@@ -27,6 +28,8 @@ export interface EngineDeps {
   settings: Settings;
   problems: Problem[];
   judge: Judge;
+  /** Whether the next submission opens a self-check instead of calling the judge. */
+  selfGraded: () => boolean;
   simulate: (o: SimOptions) => Promise<SimResult>;
   lint: (files: string[], top: string) => Promise<string[]>;
   now: () => number;
@@ -41,6 +44,12 @@ export interface Engine {
   appeal(id: string): Promise<SessionView>;
   submitRtl(id: string, code: string): Promise<{ view: SessionView; sim: SimResult }>;
   runReview(id: string): Promise<SessionView>;
+  /** From the questions of whiteboard round `round` to the key points. */
+  showPoints(id: string, round: number): Promise<SessionView>;
+  /** From the questions back to the whiteboard. */
+  revise(id: string, round: number): Promise<SessionView>;
+  /** Finishes the open check with the ticked ids and moves the session on. */
+  finishCheck(id: string, i: { phase: string; round?: number; met: string[] }): Promise<SessionView>;
   /** Gives up on the RTL phase or a code follow-up: recorded as not passed, the session moves on. PhaseError elsewhere. */
   giveUp(id: string, phase: string): Promise<SessionView>;
   submitFollowup(id: string, index: number, i: { code?: string; answer?: string; notes?: string }): Promise<{ view: SessionView; sim?: SimResult }>;
@@ -67,6 +76,11 @@ const SESSION_ID = /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{6}(-[0-9]+)?_[A-Za-z0-9][A
 const followupIndexOf = (phase: PhaseKey): number | undefined => (phase.startsWith('followup-') ? Number(phase.slice('followup-'.length)) : undefined);
 const gaveUpAny = (st: SessionState): boolean => !!st.rtl.gaveUp || st.followups.some((f) => f.gaveUp);
 const blank = (s: string | undefined) => !s || s.trim() === '';
+
+/** Splits rubric points by the ticked ids. It goes through the rubric, so an unknown or repeated id counts for nothing. */
+function splitByTicks(points: ReviewPoint[], ticked: string[]): { met: ReviewPoint[]; unmet: ReviewPoint[] } {
+  return { met: points.filter((p) => ticked.includes(p.id)), unmet: points.filter((p) => !ticked.includes(p.id)) };
+}
 
 function latestRound(dir: string): number | undefined {
   const rounds = readdirSync(dir).flatMap((f) => {
@@ -138,6 +152,26 @@ export function createEngine(d: EngineDeps): Engine {
     return result;
   }
 
+  /** For the actions that would replace the work being checked. */
+  const refuseDuringCheck = (state: SessionState) => {
+    if (state.selfCheck) throw new PhaseError('Finish the open check first');
+  };
+  /** The open check must be the one the page shows: a tab left on an older one is refused (self-check spec §5.3). */
+  const requireCheck = (state: SessionState, step: 'questions' | 'points', phase: string, round?: number) => {
+    const open = state.selfCheck?.step === step && state.phase === phase && (phase !== 'whiteboard' || state.whiteboard.round === round);
+    if (!open) throw new PhaseError('This check is no longer open');
+  };
+  /** Opens a self-check on the work just submitted; the clock pauses as it does for an AI call. */
+  function openCheck(dir: string, state: SessionState, step: 'questions' | 'points') {
+    state.selfCheck = { step };
+    state.events.push({ at: d.now(), type: 'ai_start', phase: state.phase });
+    saveState(dir, state);
+  }
+  function closeCheck(state: SessionState) {
+    delete state.selfCheck;
+    state.events.push({ at: d.now(), type: 'ai_end', phase: state.phase });
+  }
+
   /** Runs one testbench attempt from `subdir` ('' or 'followup-NN'); files are named for the attempt. */
   async function simulateAttempt(dir: string, subdir: string, attempt: number, code: string, tbDir: string): Promise<{ sim: SimResult; rtlRel: string }> {
     const work = subdir ? join(dir, subdir) : dir;
@@ -172,6 +206,23 @@ export function createEngine(d: EngineDeps): Engine {
     }
     const file = carriedFile(state.rtl, '');
     return file ? readFileSync(join(dir, file), 'utf8') : undefined;
+  }
+
+  /** What the page shows for the open check. Before a phase is finished, its rubric points leave the server only here, at the points step. */
+  function checkView(dir: string, state: SessionState, problem: Problem): CheckView | undefined {
+    if (!state.selfCheck) return undefined;
+    if (state.selfCheck.step === 'questions') return { step: 'questions', questions: state.whiteboard.visibleHints.map((h) => h.text) };
+    if (state.phase === 'whiteboard') {
+      const ofLevel = (level: 'must' | 'plus') => problem.rubric.whiteboard.filter((p) => p.level === level);
+      return { step: 'points', points: [...ofLevel('must'), ...ofLevel('plus')].map(({ id, level, point }) => ({ id, level, point })) };
+    }
+    const index = followupIndexOf(state.phase);
+    if (index === undefined) return { step: 'points', points: problem.rubric.code_review.map(({ id, point }) => ({ id, point })) };
+    return {
+      step: 'points',
+      points: problem.followups[index].points.map(({ id, point }) => ({ id, point })),
+      answer: readFileSync(join(dir, followupDirName(index), 'answer.md'), 'utf8'),
+    };
   }
 
   function buildView(dir: string, raw: SessionState, problem: Problem): SessionView {
@@ -211,6 +262,8 @@ export function createEngine(d: EngineDeps): Engine {
         computedAt: now,
       },
       scores,
+      selfGraded: d.selfGraded(),
+      check: checkView(dir, raw, problem),
       ...(done ? { result: { standing: standingOf(run, suggestedMinutes), goldMisses: goldMisses(run, suggestedMinutes) } } : {}),
     };
   }
@@ -266,6 +319,7 @@ export function createEngine(d: EngineDeps): Engine {
     submitWhiteboard(id, i) {
       return locked(id, async () => {
         const { dir, state, problem } = load(id);
+        refuseDuringCheck(state);
         if (state.phase !== 'whiteboard') throw new PhaseError('The whiteboard phase is over');
         if (blank(i.ports)) throw new ValidationError('Ports is required');
         if (blank(i.tradeoffs)) throw new ValidationError('Tradeoffs is required');
@@ -276,6 +330,14 @@ export function createEngine(d: EngineDeps): Engine {
         writeFileSync(pngPath, png);
         writeFileSync(join(dir, `whiteboard-r${round}.excalidraw`), JSON.stringify(i.scene ?? null));
         writeFileSync(join(dir, `whiteboard-r${round}.fields.json`), JSON.stringify({ ports: i.ports, tradeoffs: i.tradeoffs }));
+        if (d.selfGraded()) {
+          const { wb, step } = startSelfCheck(state.whiteboard, problem.rubric.whiteboard);
+          // Kept per round: the record of an earlier round then shows these texts even if the bank changes.
+          if (step === 'questions') writeFileSync(join(dir, `self-check-r${round}.json`), JSON.stringify({ questions: wb.visibleHints.map((h) => h.text) }));
+          state.whiteboard = wb;
+          openCheck(dir, state, step);
+          return buildView(dir, state, problem);
+        }
         const result = await withAi(dir, state, () =>
           d.judge.whiteboard({ sessionDir: dir, round, problem, ports: i.ports, tradeoffs: i.tradeoffs, sceneText: extractSceneText(i.scene), pngPath }),
         );
@@ -290,10 +352,13 @@ export function createEngine(d: EngineDeps): Engine {
     appeal(id) {
       return locked(id, async () => {
         const { dir, state, problem } = load(id);
+        refuseDuringCheck(state);
         const wb = state.whiteboard;
         if (state.phase !== 'whiteboard' || wb.round < 1 || wb.passed || wb.completedWithHints || wb.visibleHints.length === 0) {
           throw new PhaseError('An appeal is only possible right after a failed whiteboard round');
         }
+        // An appeal says that the AI missed something.
+        if (wb.selfChecked || d.selfGraded()) throw new PhaseError('An appeal is only possible with an AI grader, on a round it graded');
         state.whiteboard = { ...wb, appealed: true, passed: true, visibleHints: [] };
         setPhase(state, 'rtl');
         saveState(dir, state);
@@ -323,7 +388,12 @@ export function createEngine(d: EngineDeps): Engine {
     runReview(id) {
       return locked(id, async () => {
         const { dir, state, problem } = load(id);
+        refuseDuringCheck(state);
         if (state.phase !== 'review' || !state.rtl.lastPassingFile) throw new PhaseError('The code review is not open in this phase');
+        if (d.selfGraded()) {
+          openCheck(dir, state, 'points');
+          return buildView(dir, state, problem);
+        }
         const rtlCode = readFileSync(join(dir, state.rtl.lastPassingFile), 'utf8');
         state.review = await withAi(dir, state, () => d.judge.codeReview({ sessionDir: dir, problem, rtlCode, lintWarnings: state.rtl.lintWarnings }));
         setPhase(state, problem.followups.length > 0 ? 'followup-0' : 'done');
@@ -332,9 +402,61 @@ export function createEngine(d: EngineDeps): Engine {
       });
     },
 
+    showPoints(id, round) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        requireCheck(state, 'questions', 'whiteboard', round);
+        state.selfCheck = { step: 'points' };
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
+    revise(id, round) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        requireCheck(state, 'questions', 'whiteboard', round);
+        closeCheck(state);
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
+    finishCheck(id, { phase, round, met: ticked }) {
+      return locked(id, async () => {
+        const { dir, state, problem } = load(id);
+        requireCheck(state, 'points', phase, round);
+        closeCheck(state);
+        const index = followupIndexOf(state.phase);
+        if (state.phase === 'whiteboard') {
+          state.whiteboard = applySelfCheck(state.whiteboard, problem.rubric.whiteboard, ticked);
+          setPhase(state, 'rtl');
+        } else if (index === undefined) {
+          const points = problem.rubric.code_review;
+          const { met, unmet } = splitByTicks(points, ticked);
+          state.review = {
+            score: shareScore(met.length, points.length), comments: '', met: met.map((p) => p.id), unmet: unmet.map((p) => p.id),
+            selfChecked: true, missed: unmet.map((p) => p.point),
+          };
+          setPhase(state, problem.followups.length > 0 ? 'followup-0' : 'done');
+        } else {
+          const { points } = problem.followups[index];
+          const { met, unmet } = splitByTicks(points, ticked);
+          Object.assign(state.followups[index], {
+            attempts: 1, passed: true, score: shareScore(met.length, points.length), referencePoints: points.map((p) => p.point),
+            selfChecked: true, missed: unmet.map((p) => p.point),
+          });
+          setPhase(state, nextAfterFollowup(problem, index));
+        }
+        saveState(dir, state);
+        return buildView(dir, state, problem);
+      });
+    },
+
     submitFollowup(id, index, i) {
       return locked(id, async () => {
         const { dir, state, problem } = load(id);
+        refuseDuringCheck(state);
         if (state.phase !== `followup-${index}`) throw new PhaseError(`Follow-up ${index + 1} is not open in this phase`);
         const f = problem.followups[index];
         const fs = state.followups[index];
@@ -358,6 +480,10 @@ export function createEngine(d: EngineDeps): Engine {
         if (blank(i.answer)) throw new ValidationError('The answer is empty');
         mkdirSync(join(dir, sub), { recursive: true });
         writeFileSync(join(dir, sub, 'answer.md'), i.answer!);
+        if (d.selfGraded()) {
+          openCheck(dir, state, 'points');
+          return { view: buildView(dir, state, problem) };
+        }
         const r = await withAi(dir, state, () => d.judge.discussion({ sessionDir: dir, problem, followupIndex: index, answer: i.answer! }));
         Object.assign(fs, { attempts: 1, passed: true, score: r.score, feedback: r.feedback, referencePoints: f.points.map((p) => p.point) });
         setPhase(state, nextAfterFollowup(problem, index));

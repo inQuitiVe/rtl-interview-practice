@@ -5,6 +5,7 @@ import { ApiError, api } from '../../web/src/api.ts';
 import { GraderSelect } from '../../web/src/components/GraderSelect.tsx';
 
 const MODELS: GraderInfo['models'] = [
+  { provider: 'self', model: 'self-check', label: 'No AI (self-check)' },
   { provider: 'claude', model: 'fable', label: 'Fable' },
   { provider: 'claude', model: 'sonnet', label: 'Sonnet' },
   { provider: 'codex', model: 'gpt-test-luna', label: 'GPT-Test-Luna' },
@@ -37,6 +38,24 @@ it('choosing a model saves it', async () => {
   await waitFor(async () => expect((await select()).value).toBe('codex:gpt-test-luna'));
 });
 
+it('offers No AI first, outside the groups', async () => {
+  vi.spyOn(api, 'grader').mockResolvedValue(info({ provider: 'claude', model: 'sonnet' }));
+  render(<GraderSelect />);
+  const [first] = within(await select()).getAllByRole('option');
+  expect(first.textContent).toBe('No AI (self-check)');
+  expect(first.parentElement!.tagName).toBe('SELECT');
+});
+
+it('tells the page once after a choice was saved', async () => {
+  vi.spyOn(api, 'grader').mockResolvedValue(info({ provider: 'claude', model: 'sonnet' }));
+  const choose = vi.spyOn(api, 'chooseGrader').mockResolvedValue(info({ provider: 'self', model: 'self-check' }));
+  const changed = vi.fn();
+  render(<GraderSelect onGraderChange={changed} />);
+  await userEvent.selectOptions(await select(), 'self:self-check');
+  expect(choose).toHaveBeenCalledWith({ provider: 'self', model: 'self-check' });
+  await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+});
+
 it('a saved model no longer offered shows as unavailable', async () => {
   vi.spyOn(api, 'grader').mockResolvedValue(info({ provider: 'codex', model: 'gpt-old' }, MODELS.filter((m) => m.provider === 'claude')));
   render(<GraderSelect />);
@@ -51,10 +70,12 @@ it('a saved model no longer offered shows as unavailable', async () => {
 it('a failed save shows the error and keeps the old choice', async () => {
   vi.spyOn(api, 'grader').mockResolvedValue(info({ provider: 'claude', model: 'sonnet' }));
   vi.spyOn(api, 'chooseGrader').mockRejectedValue(new ApiError(400, 'codex model "gpt-test-luna" is not offered'));
-  render(<GraderSelect />);
+  const changed = vi.fn();
+  render(<GraderSelect onGraderChange={changed} />);
   await userEvent.selectOptions(await select(), 'codex:gpt-test-luna');
   expect((await screen.findByRole('alert')).textContent).toContain('is not offered');
   expect((await select()).value).toBe('claude:sonnet');
+  expect(changed).not.toHaveBeenCalled();
 });
 
 it('shows nothing but a note when the grader cannot be loaded', async () => {

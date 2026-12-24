@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { SessionView, SimResult } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
+import { once } from '../lib/once.ts';
 import { runShortcutKeys, runShortcutLabel } from '../lib/platform.ts';
 import { DockActions } from './ActionDock.tsx';
 import { RtlEditor } from './RtlEditor.tsx';
@@ -73,7 +74,7 @@ export function RtlPhase({ view, onView, lastSim, onSim }: Props) {
         <span className="muted">Runs so far: {view.state.rtl.attempts}</span>
         <button className="secondary" onClick={giveUp} disabled={running}>Give up</button>
         <button className="secondary" onClick={resetToStarter} disabled={running}>Reset to starter</button>
-        <button onClick={submit} disabled={running || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
+        <button onClick={once(submit)} disabled={running || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
           {running ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
         </button>
       </DockActions>

@@ -58,3 +58,20 @@ describe('an AI failure', () => {
     expect(screen.getByText(/AI grading failed/)).toBeTruthy();
   });
 });
+
+describe('a discussion the user checks', () => {
+  it('saves the answer without waiting for anything', async () => {
+    const v: SessionView = { ...base('followup-0'), selfGraded: true };
+    const next: SessionView = { ...v, check: { step: 'points', points: [] } };
+    const submit = vi.spyOn(api, 'submitFollowup').mockResolvedValue({ view: next });
+    const onView = vi.fn();
+    const setWaiting = vi.fn();
+    render(<FollowupPhase view={v} onView={onView} onFinished={vi.fn()} setWaiting={setWaiting} />);
+    expect(screen.getByText('One answer, then you check it.')).toBeTruthy();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Answer' }), 'Because.');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(submit).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onView).toHaveBeenCalledWith(next));
+    expect(setWaiting).not.toHaveBeenCalledWith(true);
+  });
+});

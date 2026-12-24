@@ -1,5 +1,5 @@
 import type { WhiteboardPoint, WhiteboardState } from '../../shared/types.ts';
-import { applyGateResult } from '../../server/sessions/gate.ts';
+import { applyGateResult, applySelfCheck, startSelfCheck } from '../../server/sessions/gate.ts';
 
 const must = (id: string, hints: string[]): WhiteboardPoint => ({ id, level: 'must', point: `${id} point`, hints });
 const plus = (id: string): WhiteboardPoint => ({ id, level: 'plus', point: `${id} point`, hints: ['p0', 'p1'] });
@@ -39,5 +39,30 @@ describe('applyGateResult', () => {
     expect(o1.wb).toMatchObject({ round: 1, passed: false, missingPlus: ['P'], observations: ['obs'] });
     const o2 = applyGateResult(o1.wb, rubric, r([], ['A', 'B', 'P']));
     expect(o2.wb).toMatchObject({ round: 2, passed: true, visibleHints: [], missingPlus: [], observations: ['obs', 'obs'] });
+  });
+});
+
+describe('self-check', () => {
+  it('asks the first question of every must point, then the second, then opens the points', () => {
+    const one = startSelfCheck(wb0, rubric);
+    expect(one).toMatchObject({ step: 'questions', wb: { round: 1, selfChecked: true, visibleHints: [{ pointId: 'A', text: 'a0' }, { pointId: 'B', text: 'b0' }] } });
+    const two = startSelfCheck(one.wb, rubric);
+    expect(two).toMatchObject({ step: 'questions', wb: { round: 2, visibleHints: [{ pointId: 'A', text: 'a1' }, { pointId: 'B', text: 'b1' }] } });
+    expect(startSelfCheck(two.wb, rubric)).toMatchObject({ step: 'points', wb: { round: 3, visibleHints: [] } });
+  });
+
+  it('passes when every must point is ticked, and notes the plus points left out', () => {
+    const { wb } = startSelfCheck(wb0, rubric);
+    expect(applySelfCheck(wb, rubric, ['A', 'B'])).toMatchObject({ round: 1, passed: true, completedWithHints: false, visibleHints: [], revealedPoints: [], missingPlus: ['P'], selfChecked: true });
+  });
+
+  it('an unticked must point completes the round with hints; unknown ids are ignored', () => {
+    const { wb } = startSelfCheck(wb0, rubric);
+    expect(applySelfCheck(wb, rubric, ['A', 'zzz'])).toMatchObject({ round: 1, passed: false, completedWithHints: true, visibleHints: [], revealedPoints: ['B point'], missingPlus: ['P'] });
+  });
+
+  it('an AI verdict clears the mark of an earlier self-check', () => {
+    const { wb } = startSelfCheck(wb0, rubric);
+    expect(applyGateResult(wb, rubric, r(['A'], ['B'])).wb).toMatchObject({ round: 2, selfChecked: undefined, visibleHints: [{ pointId: 'A', text: 'a1' }] });
   });
 });

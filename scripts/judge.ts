@@ -13,7 +13,7 @@ if (!sessionDir || !stage) {
   process.exit(2);
 }
 const settings = loadSettings();
-// Re-grades with the grader chosen in the top bar.
+// Re-grades with the grader chosen in the top bar. With No AI (the default) it only says that no AI grader is chosen.
 const grader = createGraderStore(settings);
 try {
   const result = await regrade(resolve(sessionDir), stage, settings, createJudge(settings, () => grader.current()));

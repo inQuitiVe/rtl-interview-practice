@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
 import type { SessionView } from '../../../shared/types.ts';
 import { api, ApiError } from '../api.ts';
@@ -22,7 +22,9 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
   // Restore unsent work: the local draft wins, then the last submitted round, then empty.
   useEffect(() => {
     let cancelled = false;
-    const draftScene = toSceneData(loadDraft(id, 'scene'));
+    // A scene draft without elements is no draft: an empty board cannot be submitted, and drafts saved that way would hide the last round.
+    const saved = toSceneData(loadDraft(id, 'scene'));
+    const draftScene = saved?.elements?.length ? saved : null;
     const draftPorts = loadDraft(id, 'ports');
     const draftTradeoffs = loadDraft(id, 'tradeoffs');
     const finish = (latest: { scene: unknown; ports: string; tradeoffs: string } | null) => {
@@ -47,7 +49,8 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(flushScene, 500);
   }, [flushScene]);
-  useEffect(
+  // A layout effect: its cleanup runs before Excalidraw's componentWillUnmount empties the scene, a passive one runs after.
+  useLayoutEffect(
     () => () => {
       if (saveTimer.current !== undefined) flushScene();
     },
@@ -69,7 +72,7 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
     flushScene();
     setPending('submit');
     setError(null);
-    setWaiting(true);
+    if (!view.selfGraded) setWaiting(true);
     try {
       const pngBase64 = await exportPngBase64(ex);
       onView(await api.submitWhiteboard(id, { pngBase64, scene: JSON.parse(sceneJson(ex)), ports, tradeoffs }));
@@ -100,7 +103,7 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
   const missing = !ports.trim() || !tradeoffs.trim();
   return (
     <div className="phase">
-      <HintPanel wb={view.state.whiteboard} onAppeal={appeal} appealing={pending !== null} />
+      <HintPanel wb={view.state.whiteboard} onAppeal={appeal} appealing={pending !== null} selfGraded={view.selfGraded} />
       {initialScene === undefined ? (
         <p>Loading whiteboard…</p>
       ) : (
@@ -147,7 +150,9 @@ export function WhiteboardPhase({ view, onView, setWaiting }: Props) {
           </span>
         )}
         <button onClick={submit} disabled={pending !== null || initialScene === undefined || missing}>
-          {pending === 'submit' ? 'Reviewing…' : 'Submit for review'}
+          {view.selfGraded
+            ? pending === 'submit' ? 'Saving…' : 'Check my plan'
+            : pending === 'submit' ? 'Reviewing…' : 'Submit for review'}
         </button>
       </DockActions>
     </div>

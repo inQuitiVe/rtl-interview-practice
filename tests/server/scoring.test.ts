@@ -1,5 +1,5 @@
 import type { Rubric, SessionState, WhiteboardState } from '../../shared/types.ts';
-import { scorePhases } from '../../server/sessions/scoring.ts';
+import { scorePhases, shareScore } from '../../server/sessions/scoring.ts';
 
 const must = (id: string) => ({ id, level: 'must' as const, point: `${id} point`, hints: ['h0', 'h1'] });
 const plus = (id: string) => ({ id, level: 'plus' as const, point: `${id} point`, hints: ['h0', 'h1'] });
@@ -45,3 +45,6 @@ describe('scorePhases', () => {
     expect(s).toEqual({ whiteboard: undefined, rtl: undefined, review: 4, followups: [4, 3, undefined] });
   });
 });
+
+it.each([[0, 4, 1], [1, 4, 2], [2, 4, 3], [3, 4, 4], [4, 4, 5], [3, 5, 3], [4, 5, 4], [1, 3, 2], [2, 3, 4], [1, 2, 3], [0, 0, 5]])(
+  'shareScore %i of %i -> %i', (met, total, score) => expect(shareScore(met, total)).toBe(score));

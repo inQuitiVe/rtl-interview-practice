@@ -50,7 +50,8 @@ Contents: statement, testbench, reference, mutants, whiteboard rubric, code revi
 
 1. **A point says what must be achieved, not which technique to use**, so another correct approach passes. "Full and empty can be told apart", not "add one extra pointer bit". The grader is told to accept any approach that achieves the goal and to give no credit for restating the statement.
 2. `must` points are the three or four things without which the design is wrong or the plan is not a plan. `plus` points are tradeoffs, cost, scaling, alternatives.
-3. **Two hints per point.** The first is a nudging question, often a concrete input to try. The second is more pointed. Neither states the answer, because the `point` text itself is shown after the third failed round.
+3. **Two hints per point.** The first is a nudging question, often a concrete input to try. The second is more pointed. Neither states the answer, because the `point` text itself is shown after the third failed round. Each must also make sense to a user who did not miss the point: without an AI, the hints of every `must` point are shown as questions before the user has seen the points.
+   A point of any rubric (whiteboard, code review, discussion) must be something a user can judge in their own work, because without an AI the user sees all of them and ticks what their work covers.
 4. Things simulation cannot check belong here as `must` points: a synchronizer, Gray-coded crossing, a glitch-free output, a registered output.
 5. The user reviews every new whiteboard rubric. Name the file in your report.
 

@@ -24,6 +24,7 @@ let sessionsDir: string;
 /** Whiteboard verdicts, one per round; the judge writes each like the real one does. */
 let verdicts: (WhiteboardJudgeResult | Error)[];
 let simulate: Mock<EngineDeps['simulate']>;
+let selfGraded: boolean;
 const dir = () => join(sessionsDir, id);
 const fail: SimResult = { status: 'fail', tests: [{ name: 't', passed: false }], log: 'TEST t FAIL\nDONE\n' };
 const pass = (o: { workDir: string }): SimResult => {
@@ -34,6 +35,7 @@ const pass = (o: { workDir: string }): SimResult => {
 beforeEach(async () => {
   sessionsDir = mkdtempSync(join(tmpdir(), 'record-sessions-'));
   verdicts = [];
+  selfGraded = false;
   const judge: Judge = {
     whiteboard: async (i) => {
       const v = verdicts.shift() ?? ALL;
@@ -45,7 +47,7 @@ beforeEach(async () => {
     discussion: async () => ({ score: 3, feedback: 'f', met: [], unmet: [] }),
   };
   simulate = vi.fn<EngineDeps['simulate']>(async (o) => pass(o));
-  eng = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [problem], judge, simulate, lint: async () => [], now: () => Date.now() });
+  eng = createEngine({ settings: { ...loadSettings(), sessionsDir }, problems: [problem], judge, selfGraded: () => selfGraded, simulate, lint: async () => [], now: () => Date.now() });
   ({ id } = (await eng.start('mini')).state);
 });
 
@@ -65,6 +67,35 @@ describe('session record: whiteboard', () => {
     const wb = eng.record(id).whiteboard;
     expect(wb[1].outcome).toEqual({ kind: 'hints', hints: ['MINI-HINT-A1 What compares the count against the target?'], appealed: false });
     expect(wb[2].outcome).toEqual({ kind: 'revealed', points: ['The counter stops at exactly three cycles after start'] });
+  });
+
+  it('shows the questions of a self-checked round, and a round being checked', async () => {
+    selfGraded = true;
+    await eng.submitWhiteboard(id, wbInput);
+    expect(eng.record(id).whiteboard).toEqual([round(1, { kind: 'checking' })]);
+    await eng.revise(id, 1);
+    const asked = { kind: 'hints', hints: [HINT_A0, 'MINI-HINT-B0 What happens to done on the cycle after it rises?'], appealed: false };
+    expect(eng.record(id).whiteboard).toEqual([round(1, asked)]);
+    await eng.submitWhiteboard(id, wbInput);
+    writeFileSync(join(dir(), 'ai-whiteboard-r1.json'), JSON.stringify(ALL)); // as `npm run judge` would
+    await eng.showPoints(id, 2);
+    expect(eng.record(id).whiteboard).toEqual([round(1, asked), round(2, { kind: 'checking' })]);
+    await eng.finishCheck(id, { phase: 'whiteboard', round: 2, met: ['B'] });
+    expect(eng.record(id).whiteboard[1].outcome).toEqual({ kind: 'revealed', points: ['The counter stops at exactly three cycles after start'] });
+  });
+
+  it('reports unknown when the questions of a self-checked round are missing or malformed', async () => {
+    selfGraded = true;
+    await eng.submitWhiteboard(id, wbInput);
+    await eng.revise(id, 1);
+    await eng.submitWhiteboard(id, wbInput);
+    const file = join(dir(), 'self-check-r1.json');
+    for (const text of ['{', 'null', '{"questions":"Q"}']) {
+      writeFileSync(file, text);
+      expect(eng.record(id).whiteboard[0].outcome).toEqual({ kind: 'unknown' });
+    }
+    rmSync(file);
+    expect(eng.record(id).whiteboard[0].outcome).toEqual({ kind: 'unknown' });
   });
 
   it('marks the round that was appealed', async () => {

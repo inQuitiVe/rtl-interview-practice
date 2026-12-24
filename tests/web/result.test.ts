@@ -1,5 +1,5 @@
 import type { Standing } from '../../shared/types.ts';
-import { earlierLine, goldMissLines, placedLine, stampText, versusLine } from '../../web/src/lib/result.ts';
+import { earlierLine, goldMissLines, placedLine, stampText, versusLine, wasSelfChecked } from '../../web/src/lib/result.ts';
 import { finishedView, run } from './resultView.ts';
 
 it('stamps', () => {
@@ -36,16 +36,33 @@ describe('goldMissLines', () => {
     ]);
   });
 
-  it('the revealed points, or a whiteboard that never passed', () => {
+  it('a missed must point, or a whiteboard that never passed', () => {
     const wb = finishedView().state.whiteboard;
     const lines = (over: object) => goldMissLines(finishedView({ misses: ['whiteboard-help'], state: { whiteboard: { ...wb, appealed: false, ...over } } }));
-    expect(lines({ completedWithHints: true })).toEqual(['The whiteboard needed the revealed points.']);
+    expect(lines({ completedWithHints: true })).toEqual(['The whiteboard missed a must point.']);
     expect(lines({ passed: false })).toEqual(['The whiteboard did not pass.']);
   });
 
   it('no score at all', () => expect(goldMissLines(finishedView({ misses: ['low-average'], scores: { followups: [] } }))).toEqual(['No phase has a score.']));
 
   it('nothing for gold', () => expect(goldMissLines(finishedView({ standing: 'gold', misses: [] }))).toEqual([]));
+});
+
+it('knows which phases the user checked themself', () => {
+  const plain = finishedView().state;
+  const followup = plain.followups[0];
+  const marked = finishedView({ state: {
+    whiteboard: { ...plain.whiteboard, selfChecked: true }, review: { ...plain.review, selfChecked: true },
+    followups: [followup, { ...followup, selfChecked: true }],
+  } }).state;
+  for (const key of ['whiteboard', 'review', 'followup-1'] as const) {
+    expect(wasSelfChecked(marked, key)).toBe(true);
+    expect(wasSelfChecked(plain, key)).toBe(false);
+  }
+  expect(wasSelfChecked(marked, 'followup-0')).toBe(false);
+  // The testbench judges the RTL, whoever grades the rest.
+  expect(wasSelfChecked(marked, 'rtl')).toBe(false);
+  expect(wasSelfChecked(marked, 'done')).toBe(false);
 });
 
 describe('versusLine', () => {

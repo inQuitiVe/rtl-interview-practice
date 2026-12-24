@@ -26,6 +26,12 @@ describe('phaseInstruction', () => {
     [view('followup-1'), 'Follow-up 2 of 2: Almost full'],
     [view('done'), ''],
   ])('%#', (v, text) => expect(phaseInstruction(v)).toBe(text));
+
+  it.each([
+    [view('whiteboard'), 'Plan before you write RTL: draw the block diagram, list the ports, and argue the tradeoffs. You then check the plan yourself, questions first and the key points after; up to 3 rounds.'],
+    [view('review', { attempts: 1 }), 'Your RTL passed the testbench after 1 run. Next, check it yourself for structure, coding style, and hardware intent.'],
+    [view('review', { attempts: 3 }), 'Your RTL passed the testbench after 3 runs. Next, check it yourself for structure, coding style, and hardware intent.'],
+  ])('names no AI when the user grades: %#', (v, text) => expect(phaseInstruction({ ...v, selfGraded: true })).toBe(text));
 });
 
 describe('mascotLine', () => {
@@ -52,6 +58,14 @@ describe('mascotLine', () => {
     const hints = ['Where does the pointer wrap?', 'What happens when both sides move?'];
     expect(line({ view: view('whiteboard', { hints }), totalMs: OVER })).toEqual({ pose: 'standing', lines: hints });
     expect(line({ view: view('rtl', { hints }) }).lines).toEqual([RTL]); // hints belong to the whiteboard phase only
+  });
+
+  it('speaks of the open check before the hints and the last run', () => {
+    const asking: SessionView = { ...view('whiteboard', { hints: ['Where does the pointer wrap?'] }), check: { step: 'questions', questions: [] } };
+    expect(line({ view: asking })).toEqual({ pose: 'standing', lines: ['Can your plan answer these? The clock is paused.'] });
+    const ticking: SessionView = { ...view('review'), check: { step: 'points', points: [] } };
+    expect(line({ view: ticking, lastSim: PASS })).toEqual({ pose: 'standing', lines: ['Tick only what your work really covers. The clock is paused.'] });
+    expect(line({ view: ticking, returned: true }).pose).toBe('asleep');
   });
 
   it('names the first mismatch of a failed run', () => {

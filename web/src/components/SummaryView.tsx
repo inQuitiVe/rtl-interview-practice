@@ -1,15 +1,33 @@
 import type { PhaseKey, SessionView } from '../../../shared/types.ts';
 import { flagLabel } from '../lib/history.ts';
+import { wasSelfChecked } from '../lib/result.ts';
 import { formatElapsed } from '../lib/timer.ts';
 import { LintWarnings } from './LintWarnings.tsx';
 
 const scoreText = (s?: number, gaveUp?: boolean) => (gaveUp ? 'Gave up' : s === undefined ? '—' : `${s}/5`);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** The points of a self-check that were left unticked. An AI review has none, and a full score leaves none. */
+function PointsMissed({ points }: { points?: string[] }) {
+  if (!points?.length) return null;
+  return (
+    <>
+      <h3>Points missed</h3>
+      <ul>
+        {points.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function SummaryView({ view }: { view: SessionView }) {
   const { state, times, scores, problem } = view;
   const wb = state.whiteboard;
-  const flags = [wb.completedWithHints && 'Completed with hints', wb.appealed && 'Appealed', times.overtime && 'Overtime',
+  const anySelfChecked = (['whiteboard', 'review', ...state.followups.map((_, i): PhaseKey => `followup-${i}`)] as PhaseKey[])
+    .some((key) => wasSelfChecked(state, key));
+  const flags = [anySelfChecked && 'Self-checked', wb.completedWithHints && 'Completed with hints', wb.appealed && 'Appealed', times.overtime && 'Overtime',
     state.rtl.gaveUp && flagLabel('gave-up-rtl'),
     ...state.followups.flatMap((f, i) => (f.gaveUp ? [flagLabel(`gave-up-followup-${i + 1}`)] : [])),
   ].filter((f): f is string => !!f);
@@ -25,6 +43,7 @@ export function SummaryView({ view }: { view: SessionView }) {
       detail: f.type === 'code' ? `code · ${plural(f.attempts, 'testbench run')}` : 'discussion',
     })),
   ];
+  const observations = wb.observations.filter((o) => o.trim());
 
   return (
     <div className="summary">
@@ -43,7 +62,7 @@ export function SummaryView({ view }: { view: SessionView }) {
           <tr>
             <th>Phase</th>
             <th>Time</th>
-            <th>AI wait</th>
+            <th>Grading</th>
             <th>Score</th>
             <th />
           </tr>
@@ -57,7 +76,7 @@ export function SummaryView({ view }: { view: SessionView }) {
                 <td>{t ? formatElapsed(t.activeMs) : '—'}</td>
                 <td>{t ? formatElapsed(t.aiWaitMs) : '—'}</td>
                 <td>{scoreText(r.score, r.gaveUp)}</td>
-                <td className="muted">{r.detail}</td>
+                <td className="muted">{[r.detail, wasSelfChecked(state, r.phase) && 'self-checked'].filter(Boolean).join(' · ')}</td>
               </tr>
             );
           })}
@@ -66,28 +85,24 @@ export function SummaryView({ view }: { view: SessionView }) {
 
       <section>
         <h2>Whiteboard</h2>
-        {wb.revealedPoints.length > 0 && (
-          <>
-            <h3>Points revealed after round 3</h3>
-            <ul>
-              {wb.revealedPoints.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </>
-        )}
+        <PointsMissed points={wb.revealedPoints} />
         {wb.missingPlus.length > 0 && (
           <p className="muted">Plus points not covered: {wb.missingPlus.join(', ')}</p>
         )}
-        <h3>Reviewer observations</h3>
-        {wb.observations.filter((o) => o.trim()).length > 0 ? (
-          <ul>
-            {wb.observations.filter((o) => o.trim()).map((o, i) => (
-              <li key={i}>{o}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">None.</p>
+        {/* A self-check leaves no observations; an AI round before it may have. */}
+        {(!wb.selfChecked || observations.length > 0) && (
+          <>
+            <h3>Reviewer observations</h3>
+            {observations.length > 0 ? (
+              <ul>
+                {observations.map((o, i) => (
+                  <li key={i}>{o}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">None.</p>
+            )}
+          </>
         )}
       </section>
 
@@ -101,7 +116,8 @@ export function SummaryView({ view }: { view: SessionView }) {
         {state.review ? (
           <>
             <p>Score {state.review.score}/5</p>
-            <p className="prose">{state.review.comments}</p>
+            {state.review.comments && <p className="prose">{state.review.comments}</p>}
+            <PointsMissed points={state.review.missed} />
           </>
         ) : (
           <p className="muted">{state.rtl.gaveUp ? 'Skipped.' : 'Not reviewed.'}</p>
@@ -127,6 +143,7 @@ export function SummaryView({ view }: { view: SessionView }) {
             <>
               <p>{f.score !== undefined ? `Score ${f.score}/5` : 'Not answered.'}</p>
               {f.feedback && <p className="prose">{f.feedback}</p>}
+              <PointsMissed points={f.missed} />
               {f.referencePoints && f.referencePoints.length > 0 && (
                 <>
                   <h3>Reference points</h3>

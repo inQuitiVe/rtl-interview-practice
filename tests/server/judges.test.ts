@@ -105,6 +105,11 @@ describe('grader choice', () => {
     expect(argAfter(readArgv(), '--model')).toBe('haiku');
   });
 
+  it('refuses the call when no AI is chosen', async () => {
+    await expect(review(createJudge(s, () => ({ provider: 'self', model: 'self-check' })))).rejects.toThrow('No AI grader is chosen');
+    expect(existsSync(join(dir, 'ai-code-review.json'))).toBe(false);
+  });
+
   it('reads the choice at each call', async () => {
     let choice: GraderChoice = { provider: 'claude', model: 'opus' };
     const j = createJudge(s, () => choice);

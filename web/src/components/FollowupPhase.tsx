@@ -4,6 +4,7 @@ import { api, ApiError } from '../api.ts';
 import { loadDraft, saveDraft } from '../lib/drafts.ts';
 import { runShortcutKeys, runShortcutLabel } from '../lib/platform.ts';
 import { Markdown } from '../lib/markdown.tsx';
+import { once } from '../lib/once.ts';
 import { DockActions } from './ActionDock.tsx';
 import { RtlEditor } from './RtlEditor.tsx';
 import { TestResults } from './TestResults.tsx';
@@ -39,7 +40,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting, onSim }: P
     busy.current = true;
     setPending(true);
     setError(null);
-    if (!isCode) setWaiting(true);
+    if (!isCode && !view.selfGraded) setWaiting(true);
     try {
       const r = await api.submitFollowup(id, cf.index, isCode ? { code, notes } : { answer });
       if (r.sim) setSim(r.sim);
@@ -121,7 +122,7 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting, onSim }: P
             <span className="muted">Runs so far: {fs?.attempts ?? 0}</span>
             <button className="secondary" onClick={giveUp} disabled={pending}>Give up</button>
             <button className="secondary" onClick={resetToStarter} disabled={pending}>Reset to starter</button>
-            <button onClick={submit} disabled={pending || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
+            <button onClick={once(submit)} disabled={pending || !code.trim()} aria-keyshortcuts={runShortcutKeys()}>
               {pending ? 'Running…' : <>Run testbench <kbd aria-hidden="true">{runShortcutLabel()}</kbd></>}
             </button>
           </DockActions>
@@ -151,8 +152,8 @@ export function FollowupPhase({ view, onView, onFinished, setWaiting, onSim }: P
                 )}
               </span>
             )}
-            <span className="muted">Graded once.</span>
-            <button onClick={submit} disabled={pending || !answer.trim()}>{pending ? 'Grading…' : 'Submit'}</button>
+            <span className="muted">{view.selfGraded ? 'One answer, then you check it.' : 'Graded once.'}</span>
+            <button onClick={submit} disabled={pending || !answer.trim()}>{pending ? (view.selfGraded ? 'Saving…' : 'Grading…') : 'Submit'}</button>
           </DockActions>
         </>
       )}

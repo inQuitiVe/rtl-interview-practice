@@ -23,11 +23,17 @@ export function phaseInstruction(view: SessionView): string {
   const { meta, followupCount } = view.problem;
   switch (phase) {
     case 'whiteboard':
-      return `Plan before you write RTL: draw the block diagram, list the ports, and argue the tradeoffs. A strict reviewer checks the plan for the key points of this problem; up to ${MAX_ROUNDS} rounds.`;
+      return `Plan before you write RTL: draw the block diagram, list the ports, and argue the tradeoffs. ${
+        view.selfGraded
+          ? 'You then check the plan yourself, questions first and the key points after'
+          : 'A strict reviewer checks the plan for the key points of this problem'
+      }; up to ${MAX_ROUNDS} rounds.`;
     case 'rtl':
       return `Implement ${meta.topModule}. A hidden testbench checks it. Run it as often as you need; the number of runs counts toward the score.`;
     case 'review':
-      return `Your RTL passed the testbench after ${rtl.attempts} run${rtl.attempts === 1 ? '' : 's'}. Next, an AI reviewer reads it for structure, coding style, and hardware intent.`;
+      return `Your RTL passed the testbench after ${rtl.attempts} run${rtl.attempts === 1 ? '' : 's'}. Next, ${
+        view.selfGraded ? 'check it yourself' : 'an AI reviewer reads it'
+      } for structure, coding style, and hardware intent.`;
     default:
       return view.currentFollowup ? `Follow-up ${view.currentFollowup.index + 1} of ${followupCount}: ${view.currentFollowup.title}` : '';
   }
@@ -37,6 +43,11 @@ export function phaseInstruction(view: SessionView): string {
 export function mascotLine({ view, waiting, lastSim, returned, totalMs, between = false }: MascotInput): { pose: Pose; lines: string[] } {
   if (waiting) return { pose: 'thinking', lines: ['Reading it now. The clock is paused.'] };
   if (returned) return { pose: 'asleep', lines: ['Welcome back. The time away was not counted.'] };
+
+  if (view.check) {
+    const ask = view.check.step === 'questions' ? 'Can your plan answer these?' : 'Tick only what your work really covers.';
+    return { pose: 'standing', lines: [`${ask} The clock is paused.`] };
+  }
 
   const { phase, whiteboard } = view.state;
   if (phase === 'whiteboard' && whiteboard.visibleHints.length > 0) {

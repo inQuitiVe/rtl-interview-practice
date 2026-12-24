@@ -22,6 +22,21 @@ describe('HintPanel', () => {
     expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
   });
 
+  it('after a self-checked round lists the questions and offers no appeal', () => {
+    render(<HintPanel wb={{ ...wb0, round: 1, selfChecked: true, visibleHints: [{ pointId: 'A', text: 'Where does the word go?' }] }} onAppeal={() => {}} />);
+    expect(screen.getByText('Revise the plan with these questions in mind:')).toBeTruthy();
+    expect(screen.getByText('Where does the word go?')).toBeTruthy();
+    expect(screen.queryByText(/appeal/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
+  });
+
+  it('offers no appeal against AI hints once the user grades', () => {
+    render(<HintPanel wb={{ ...wb0, round: 1, visibleHints: [{ pointId: 'A', text: 'Think.' }] }} onAppeal={() => {}} selfGraded />);
+    expect(screen.getByText('Not yet. Revise the plan with these hints in mind:')).toBeTruthy();
+    expect(screen.queryByText(/appeal/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Appeal' })).toBeNull();
+  });
+
   it('comes into view with every graded round, since Submit is pressed far below it', () => {
     const into = vi.spyOn(Element.prototype, 'scrollIntoView');
     const { container, rerender } = render(<HintPanel wb={wb0} onAppeal={() => {}} />);

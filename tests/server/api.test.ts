@@ -14,7 +14,7 @@ const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
 let engine: Engine;
 let app: FastifyInstance;
 
-const makeEngine = () =>
+const makeEngine = (selfGraded = false) =>
   createEngine({
     settings: { ...loadSettings(), sessionsDir: mkdtempSync(join(tmpdir(), 'api-sessions-')) },
     problems: [problem],
@@ -23,6 +23,7 @@ const makeEngine = () =>
       codeReview: async () => ({ score: 4, comments: 'c', met: [], unmet: [] }),
       discussion: async () => ({ score: 3, feedback: 'f', met: [], unmet: [] }),
     },
+    selfGraded: () => selfGraded,
     simulate: async (o) => {
       writeFileSync(join(o.workDir, 'wave.vcd'), '$date');
       return { status: 'pass', tests: [{ name: 't', passed: true }], log: 'ok', vcdPath: join(o.workDir, 'wave.vcd') };
@@ -204,6 +205,35 @@ describe('HTTP API', () => {
   });
 });
 
+describe('self-check requests', () => {
+  beforeEach(async () => {
+    await app.close();
+    engine = makeEngine(true);
+    app = buildApp(engine);
+  });
+
+  it('runs a whiteboard self-check over HTTP', async () => {
+    const id = (await post('/api/sessions', { problemId: 'mini' })).json().state.id;
+    const wb = { pngBase64: PNG, scene: { elements: [] }, ports: 'P', tradeoffs: 'T' };
+    const asked = await post(`/api/sessions/${id}/whiteboard`, wb);
+    expect(asked.json().check.step).toBe('questions');
+    problem.rubric.whiteboard.forEach((w) => expect(asked.body).not.toContain(w.point));
+    expect((await app.inject(`/api/sessions/${id}/files/self-check-r1.json`)).statusCode).toBe(404);
+    expect((await post(`/api/sessions/${id}/check/revise`, { round: 1 })).json().check).toBeUndefined();
+    await post(`/api/sessions/${id}/whiteboard`, wb);
+    expect((await post(`/api/sessions/${id}/check/points`, { round: 2 })).json().check.points).toHaveLength(3);
+    const done = await post(`/api/sessions/${id}/check`, { phase: 'whiteboard', round: 2, met: ['A', 'B', 'P'] });
+    expect(done.json().state.phase).toBe('rtl');
+    expect((await post(`/api/sessions/${id}/check`, { phase: 'whiteboard', round: 2, met: [] })).statusCode).toBe(409);
+  });
+
+  it.each([['check/points', {}], ['check/revise', { round: '1' }], ['check', { phase: 'review' }], ['check', { phase: 'review', met: [1] }]])(
+    'rejects a malformed %s body', async (path, body) => {
+      const id = (await post('/api/sessions', { problemId: 'mini' })).json().state.id;
+      expect((await post(`/api/sessions/${id}/${path}`, body)).statusCode).toBe(400);
+    });
+});
+
 describe('grader API', () => {
   let gapp: FastifyInstance;
   let file: string;
@@ -233,6 +263,11 @@ describe('grader API', () => {
     expect(res.json().current).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
     expect((await gapp.inject('/api/grader')).json().current).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
+  });
+
+  it('PUT /api/grader accepts the self-check', async () => {
+    expect((await put({ provider: 'self', model: 'self-check' })).statusCode).toBe(200);
+    expect((await gapp.inject('/api/grader')).json().current).toEqual({ provider: 'self', model: 'self-check' });
   });
 
   it('PUT /api/grader rejects an unlisted model with 400', async () => {

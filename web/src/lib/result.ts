@@ -1,5 +1,5 @@
 import { averageOf, GOLD_AVERAGE } from '../../../shared/scores.ts';
-import type { PhaseKey, SessionSummary, SessionView, Standing } from '../../../shared/types.ts';
+import type { PhaseKey, SessionState, SessionSummary, SessionView, Standing } from '../../../shared/types.ts';
 import { phaseSegments, type PhaseSegment } from './phases.ts';
 import { standingLabel } from './standing.ts';
 import { formatElapsed } from './timer.ts';
@@ -24,6 +24,13 @@ export function scoreOf({ scores }: SessionView, key: PhaseKey): number | undefi
   return key.startsWith('followup-') ? scores.followups[Number(key.slice('followup-'.length))] ?? undefined : undefined;
 }
 
+/** Such a score is the user's own word, so the pages after the session say so. The testbench alone judges code. */
+export function wasSelfChecked(state: SessionState, key: PhaseKey): boolean {
+  if (key === 'whiteboard') return !!state.whiteboard.selfChecked;
+  if (key === 'review') return !!state.review?.selfChecked;
+  return key.startsWith('followup-') && !!state.followups[Number(key.slice('followup-'.length))]?.selfChecked;
+}
+
 export const scoredPhases = (view: SessionView): (PhaseSegment & { score: number })[] =>
   phaseSegments(view).flatMap((s) => {
     const score = scoreOf(view, s.key);
@@ -43,7 +50,7 @@ export function goldMissLines(view: SessionView): string[] {
         return [`Over the suggested ${view.problem.meta.suggestedMinutes} minutes (${formatElapsed(view.times.totalActiveMs)}).`];
       case 'whiteboard-help':
         if (whiteboard.appealed) return ['The whiteboard passed on an appeal.'];
-        return [whiteboard.completedWithHints ? 'The whiteboard needed the revealed points.' : 'The whiteboard did not pass.'];
+        return [whiteboard.completedWithHints ? 'The whiteboard missed a must point.' : 'The whiteboard did not pass.'];
       case 'low-average': {
         const average = averageOf(view.scores);
         if (average === undefined) return ['No phase has a score.'];

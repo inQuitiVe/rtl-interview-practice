@@ -8,6 +8,7 @@ import { HintPanel } from '../components/HintPanel.tsx';
 import { PhaseBar } from '../components/PhaseBar.tsx';
 import { ReviewPhase, ReviewResult } from '../components/ReviewPhase.tsx';
 import { RtlPhase } from '../components/RtlPhase.tsx';
+import { SelfCheck } from '../components/SelfCheck.tsx';
 import { WhiteboardPhase } from '../components/WhiteboardPhase.tsx';
 import { WhiteboardReference } from '../components/WhiteboardReference.tsx';
 import { Markdown } from '../lib/markdown.tsx';
@@ -101,6 +102,11 @@ export function SessionPage() {
     update(v);
     setAck(a);
   };
+  // The button names and texts follow the grader, which only the server's view knows. Only the view of the same
+  // session is replaced, so the phase stays mounted with what was typed; a failed reload changes nothing.
+  const reloadForGrader = () => {
+    api.getSession(id).then((v) => setView((old) => (old?.state.id === v.state.id ? v : old)), () => {});
+  };
   const moveOn = () => {
     setReturned(false);
     setAck(null);
@@ -110,6 +116,9 @@ export function SessionPage() {
     body = <ReviewResult view={view} onContinue={moveOn} />;
   } else if (ack?.kind === 'followup') {
     body = <FollowupResult view={view} ack={ack} onContinue={moveOn} />;
+  } else if (view.check && phase) {
+    // The round is in the key so that a reload that brings a later round starts with its own plan and no ticks.
+    body = <SelfCheck key={`${phase}-${wb.round}`} view={view} onView={update} />;
   } else if (phase === 'whiteboard') {
     body = <WhiteboardPhase key={id} view={view} onView={update} setWaiting={setWaiting} />;
   } else if (phase === 'rtl') {
@@ -130,7 +139,7 @@ export function SessionPage() {
   return (
     <ActionDockProvider>
       <div className="workspace">
-        <PhaseBar view={view} waiting={waiting} />
+        <PhaseBar view={view} waiting={waiting} onGraderChange={reloadForGrader} />
         <div className="panes">
           <aside className="pane statement">
             <h1>{meta.title}</h1>

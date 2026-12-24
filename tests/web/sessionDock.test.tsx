@@ -148,3 +148,58 @@ it('an RTL passed in another tab leaves no failed run in the review', async () =
   await d.findByRole('button', { name: 'Get code review' });
   expect(says()).toMatch(/^Your RTL passed the testbench after 2 runs\./);
 });
+
+it('a finished self-check opens the next phase at once', async () => {
+  vi.spyOn(api, 'getSession').mockResolvedValue({ ...view('review', 1), check: { step: 'points', points: [{ id: 'R1', point: 'No latches' }] } });
+  vi.spyOn(api, 'finishCheck').mockResolvedValue(view('followup-0', 1));
+  open();
+  await userEvent.click((await dock()).getByRole('button', { name: 'Continue' }));
+  await waitFor(() => expect(says()).toBe('Follow-up 1 of 1: Almost full'));
+  expect(screen.queryByRole('heading', { name: /^Code review:/ })).toBeNull();
+});
+
+const AI = { provider: 'claude' as const, model: 'a', label: 'A' };
+const SELF = { provider: 'self' as const, model: 'self-check', label: 'No AI (self-check)' };
+const chooseNoAi = async () => {
+  vi.spyOn(api, 'chooseGrader').mockResolvedValue({ current: SELF, models: [SELF, AI] });
+  await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Grader' }), 'self:self-check');
+};
+
+it('a change of grader renames the buttons of the phase on screen', async () => {
+  vi.spyOn(api, 'grader').mockResolvedValue({ current: AI, models: [SELF, AI] });
+  vi.spyOn(api, 'getSession').mockResolvedValueOnce(view('review', 1)).mockResolvedValue({ ...view('review', 1), selfGraded: true });
+  open();
+  const d = await dock();
+  expect(d.getByRole('button', { name: 'Get code review' })).toBeTruthy();
+  await chooseNoAi();
+  expect(await d.findByRole('button', { name: 'Check my code' })).toBeTruthy();
+});
+
+const talk: SessionView = { ...view('followup-0'), currentFollowup: { index: 0, id: '01-f', type: 'discussion', title: 'Depth', prompt: 'Why?' } };
+
+it('a change of grader keeps the answer being typed', async () => {
+  vi.spyOn(api, 'grader').mockResolvedValue({ current: AI, models: [SELF, AI] });
+  vi.spyOn(api, 'getSession').mockResolvedValueOnce(talk).mockResolvedValue({ ...talk, selfGraded: true });
+  open();
+  const box = await screen.findByRole('textbox', { name: 'Answer' }) as HTMLTextAreaElement;
+  await userEvent.type(box, 'Two entries');
+  await chooseNoAi();
+  expect(await screen.findByText('One answer, then you check it.')).toBeTruthy();
+  // The same box, not a new one filled from the draft: the phase stayed mounted.
+  expect(screen.getByRole('textbox', { name: 'Answer' })).toBe(box);
+  expect(box.value).toBe('Two entries');
+});
+
+it('a reload that fails after a change of grader leaves the page as it was', async () => {
+  vi.spyOn(api, 'grader').mockResolvedValue({ current: AI, models: [SELF, AI] });
+  const get = vi.spyOn(api, 'getSession').mockResolvedValueOnce(talk).mockRejectedValue(new Error('offline'));
+  open();
+  const box = await screen.findByRole('textbox', { name: 'Answer' }) as HTMLTextAreaElement;
+  await userEvent.type(box, 'Two entries');
+  await chooseNoAi();
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+  await act(async () => {});
+  expect(screen.getByRole('textbox', { name: 'Answer' })).toBe(box);
+  expect(box.value).toBe('Two entries');
+  expect(screen.queryByText('offline')).toBeNull();
+});

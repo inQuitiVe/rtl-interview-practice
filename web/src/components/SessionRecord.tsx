@@ -27,7 +27,9 @@ export function roundLabel(o: RoundOutcome): string {
     case 'hints':
       return o.appealed ? 'Hints shown, then appealed' : 'Hints shown';
     case 'revealed':
-      return 'Points revealed';
+      return 'Points missed';
+    case 'checking':
+      return 'Being checked';
     case 'unknown':
       return 'Result not saved';
   }
@@ -84,7 +86,7 @@ export function SessionRecord({ sessionId }: { sessionId: string }) {
               <p className="record-head">{`Round ${lastRound.round} · ${roundLabel(lastRound.outcome)}`}</p>
               <WhiteboardSheet sessionId={sessionId} round={lastRound} />
               {lastRound.outcome.kind === 'hints' && <List title="Hints shown after this round" items={lastRound.outcome.hints} />}
-              {lastRound.outcome.kind === 'revealed' && <List title="Points revealed" items={lastRound.outcome.points} />}
+              {lastRound.outcome.kind === 'revealed' && <List title="Points missed" items={lastRound.outcome.points} />}
             </div>
           ) : (
             <p className="muted">No whiteboard was submitted.</p>

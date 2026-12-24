@@ -10,7 +10,7 @@ const nameOf = (s: PhaseSegment): string =>
   `${s.name}: ${STATES[s.state]}${s.activeMs === undefined ? '' : `, ${formatElapsed(s.activeMs)}`}`;
 
 /** The top of the session page: leave, the phases of this session, the clock and the grader. */
-export function PhaseBar({ view, waiting }: { view: SessionView; waiting: boolean }) {
+export function PhaseBar({ view, waiting, onGraderChange }: { view: SessionView; waiting: boolean; onGraderChange?: () => void }) {
   return (
     <header className="phase-bar">
       <Link to="/" className="button secondary leave" aria-label="Leave session" title="Leave session">✕</Link>
@@ -23,7 +23,7 @@ export function PhaseBar({ view, waiting }: { view: SessionView; waiting: boolea
         ))}
       </ol>
       <PhaseTimer view={view} waiting={waiting} />
-      <GraderSelect />
+      <GraderSelect onGraderChange={onGraderChange} />
     </header>
   );
 }

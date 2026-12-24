@@ -4,7 +4,7 @@ import { averageOf } from '../../../shared/scores.ts';
 import type { ProblemSummary, SessionSummary, SessionView } from '../../../shared/types.ts';
 import { groupSessionsByProblem } from '../lib/history.ts';
 import { phaseSegments, type PhaseSegment } from '../lib/phases.ts';
-import { countsForBest, earlierLine, goldMissLines, placedLine, scoredPhases, scoreOf, stampText, versusLine } from '../lib/result.ts';
+import { countsForBest, earlierLine, goldMissLines, placedLine, scoredPhases, scoreOf, stampText, versusLine, wasSelfChecked } from '../lib/result.ts';
 import { localDate, progressCounts } from '../lib/standing.ts';
 import { formatElapsed } from '../lib/timer.ts';
 import { Mascot } from './Mascot.tsx';
@@ -21,19 +21,20 @@ interface Props {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** What stands beside the time of a phase: how it went, in counts, and how long the AI took. */
+/** What stands beside the time of a phase: how it went, in counts, who checked it, and how long the grading took. */
 function phaseNote(view: SessionView, s: PhaseSegment): string {
   if (s.state === 'skipped') return 'skipped';
   const { whiteboard: wb, rtl, followups } = view.state;
   const wait = view.times.byPhase[s.key]?.aiWaitMs ?? 0;
   const facts: (string | false | undefined)[] = [];
-  if (s.key === 'whiteboard') facts.push(plural(wb.round, 'round'), wb.appealed && 'appealed', wb.completedWithHints && 'points revealed');
+  if (s.key === 'whiteboard') facts.push(plural(wb.round, 'round'), wb.appealed && 'appealed', wb.completedWithHints && 'points missed');
   else if (s.key === 'rtl') facts.push(rtl.gaveUp && 'gave up', plural(rtl.attempts, 'testbench run'));
   else if (s.key !== 'review') {
     const f = followups[Number(s.key.slice('followup-'.length))];
     facts.push(f.gaveUp && 'gave up', f.type === 'code' ? plural(f.attempts, 'testbench run') : 'discussion');
   }
-  return [...facts, wait >= 1000 && `AI wait ${formatElapsed(wait)}`].filter(Boolean).join(' · ');
+  facts.push(wasSelfChecked(view.state, s.key) && 'self-checked', wait >= 1000 && `grading ${formatElapsed(wait)}`);
+  return facts.filter(Boolean).join(' · ');
 }
 
 function Tile({ name, value, note, over = false }: { name: string; value: string; note: string; over?: boolean }) {

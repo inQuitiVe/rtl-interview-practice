@@ -70,12 +70,16 @@ export const api = {
   /** Sign of life from the open session page; `away` is true when the gap since the last one was recorded as time away. */
   heartbeat: (id: string) => request<{ away: boolean }>('POST', `${s(id)}/heartbeat`),
   appeal: (id: string) => request<SessionView>('POST', `${s(id)}/appeal`),
+  /** Self-check of the open submission. `round` and `phase` name what the page shows, so a stale page changes nothing. */
+  showPoints: (id: string, round: number) => request<SessionView>('POST', `${s(id)}/check/points`, { round }),
+  revise: (id: string, round: number) => request<SessionView>('POST', `${s(id)}/check/revise`, { round }),
+  finishCheck: (id: string, body: { phase: string; round?: number; met: string[] }) => request<SessionView>('POST', `${s(id)}/check`, body),
   submitRtl: (id: string, code: string) => request<{ view: SessionView; sim: SimResult }>('POST', `${s(id)}/rtl`, { code }),
   /** `phase` is the phase being given up, so a stale page cannot give up a later one. */
   giveUp: (id: string, phase: string) => request<SessionView>('POST', `${s(id)}/give-up`, { phase }),
   runReview: (id: string) => request<SessionView>('POST', `${s(id)}/review`),
   submitFollowup: (id: string, index: number, body: FollowupBody) => request<{ view: SessionView; sim?: SimResult }>('POST', `${s(id)}/followups/${index}`, body),
-  /** The grader model for AI calls, and the models on offer. */
+  /** Who grades the next submission, and the choices on offer. */
   grader: () => request<GraderInfo>('GET', '/api/grader'),
   chooseGrader: (choice: GraderChoice) => request<GraderInfo>('PUT', '/api/grader', choice),
   /** URL of a session file such as "sim-attempt-2.vcd" or "followup-01/sim-attempt-1.vcd". */

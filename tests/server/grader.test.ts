@@ -37,19 +37,18 @@ describe('listCodexModels', () => {
 });
 
 describe('createGraderStore', () => {
-  it('default choice is claude with the settings model', async () => {
+  it('default choice is claude with the settings model, or the self-check when none is named', async () => {
     const s = settings();
-    const store = createGraderStore(s);
-    expect(store.current()).toEqual({ provider: 'claude', model: 'sonnet' });
-    expect(createGraderStore({ ...s, model: null }).current()).toEqual({ provider: 'claude', model: 'sonnet' });
+    expect(createGraderStore(s).current()).toEqual({ provider: 'claude', model: 'sonnet' });
     expect(createGraderStore({ ...s, model: 'opus' }).current()).toEqual({ provider: 'claude', model: 'opus' });
+    expect(createGraderStore({ ...s, model: null }).current()).toEqual({ provider: 'self', model: 'self-check' });
   });
 
-  it('info lists the Claude models then the Codex models', async () => {
+  it('info lists the self-check, then the Claude models, then the Codex models', async () => {
     const info = await createGraderStore(settings()).info();
     expect(info.current).toEqual({ provider: 'claude', model: 'sonnet' });
     expect(info.models.map((m) => `${m.provider}:${m.model}`)).toEqual([
-      'claude:opus', 'claude:sonnet', 'claude:haiku', 'codex:gpt-test-luna', 'codex:gpt-test-terra',
+      'self:self-check', 'claude:opus', 'claude:sonnet', 'claude:haiku', 'codex:gpt-test-luna', 'codex:gpt-test-terra',
     ]);
     expect(CLAUDE_MODELS.find((m) => m.model === 'sonnet')?.label).toBe('Sonnet');
   });
@@ -59,6 +58,19 @@ describe('createGraderStore', () => {
     const info = await createGraderStore(s).choose({ provider: 'codex', model: 'gpt-test-luna' });
     expect(info.current).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
     expect(JSON.parse(readFileSync(s.graderFile, 'utf8'))).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
+    expect(createGraderStore(s).current()).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
+  });
+
+  it('the self-check can be chosen and is read back, though the settings name a model', async () => {
+    const s = settings();
+    await createGraderStore(s).choose({ provider: 'self', model: 'self-check' });
+    expect(JSON.parse(readFileSync(s.graderFile, 'utf8'))).toEqual({ provider: 'self', model: 'self-check' });
+    expect(createGraderStore(s).current()).toEqual({ provider: 'self', model: 'self-check' });
+  });
+
+  it('a saved Codex choice wins over the default', async () => {
+    const s = { ...settings(), model: null };
+    await createGraderStore(s).choose({ provider: 'codex', model: 'gpt-test-luna' });
     expect(createGraderStore(s).current()).toEqual({ provider: 'codex', model: 'gpt-test-luna' });
   });
 
@@ -83,5 +95,6 @@ describe('createGraderStore', () => {
   it('an unreadable grader file falls back to the default', () => {
     const s = { ...settings(), graderFile: 'tests/fixtures/fake-codex.mjs' };
     expect(createGraderStore(s).current()).toEqual({ provider: 'claude', model: 'sonnet' });
+    expect(createGraderStore({ ...s, model: null }).current()).toEqual({ provider: 'self', model: 'self-check' });
   });
 });

@@ -55,6 +55,20 @@ it('Get code review asks for the review once', async () => {
   expect(onReviewed).toHaveBeenCalledWith(view);
 });
 
+it('Check my code opens the check without waiting for anything', async () => {
+  const opened = { ...view, selfGraded: true, check: { step: 'points', points: [] } } as SessionView;
+  const runReview = vi.spyOn(api, 'runReview').mockResolvedValue(opened);
+  const onReviewed = vi.fn();
+  const onView = vi.fn();
+  const setWaiting = vi.fn();
+  render(<ReviewPhase view={{ ...view, selfGraded: true }} onReviewed={onReviewed} onView={onView} setWaiting={setWaiting} lastSim={PASS} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Check my code' }));
+  expect(runReview).toHaveBeenCalledExactlyOnceWith('S1');
+  expect(onView).toHaveBeenCalledWith(opened);
+  expect(onReviewed).not.toHaveBeenCalled();
+  expect(setWaiting).not.toHaveBeenCalledWith(true);
+});
+
 it('says so when the code cannot load, and still offers the review', async () => {
   vi.spyOn(api, 'record').mockRejectedValue(new Error('gone'));
   phase(PASS);

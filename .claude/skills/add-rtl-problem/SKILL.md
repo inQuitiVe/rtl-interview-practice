@@ -7,7 +7,7 @@ description: Use when adding a problem or a follow-up to the RTL Practice proble
 
 ## Overview
 
-A problem is one folder under `problems/`. The user plans on a whiteboard that an AI grades against a hidden rubric, writes SystemVerilog that a hidden Verilator testbench grades, gets an AI code review, then answers follow-ups.
+A problem is one folder under `problems/`. The user plans on a whiteboard that an AI grades against a hidden rubric, writes SystemVerilog that a hidden Verilator testbench grades, gets an AI code review, then answers follow-ups. The user can also choose no AI and check their own plan, code and answers against the rubric.
 
 **The statement is the contract.** A problem is right when four things agree with it: the testbench checks exactly what the statement says, the reference and every other correct design pass, each mutant fails for the mistake it models, and the rubric asks only for what the statement makes necessary. Most of the work, and nearly every past correction, is in making those four agree.
 
