@@ -141,7 +141,7 @@ export function createEngine(d: EngineDeps): Engine {
   /**
    * Brackets a judge call with ai_start/ai_end (the timer pauses) and saves state on both sides.
    * A failed call records no ai_end: the clock stays paused while the error and Retry are shown
-   * (spec §6.4), until a later call succeeds or the phase changes.
+   *, until a later call succeeds or the phase changes.
    */
   async function withAi<T>(dir: string, state: SessionState, fn: () => Promise<T>): Promise<T> {
     state.events.push({ at: d.now(), type: 'ai_start', phase: state.phase });
@@ -156,7 +156,7 @@ export function createEngine(d: EngineDeps): Engine {
   const refuseDuringCheck = (state: SessionState) => {
     if (state.selfCheck) throw new PhaseError('Finish the open check first');
   };
-  /** The open check must be the one the page shows: a tab left on an older one is refused (self-check spec §5.3). */
+  /** The open check must be the one the page shows: a tab left on an older one is refused. */
   const requireCheck = (state: SessionState, step: 'questions' | 'points', phase: string, round?: number) => {
     const open = state.selfCheck?.step === step && state.phase === phase && (phase !== 'whiteboard' || state.whiteboard.round === round);
     if (!open) throw new PhaseError('This check is no longer open');

@@ -21,7 +21,7 @@ describe('regrade', () => {
     for (const n of [1, 2]) {
       writeFileSync(join(dir, `whiteboard-r${n}.fields.json`), JSON.stringify({ ports: `P${n}`, tradeoffs: `T${n}` }));
       writeFileSync(join(dir, `whiteboard-r${n}.excalidraw`), JSON.stringify({ elements: [{ id: 't', type: 'text', text: `NOTE${n}` }] }));
-      copyFileSync('spikes/claude/halves.png', join(dir, `whiteboard-r${n}.png`));
+      copyFileSync('tests/fixtures/halves.png', join(dir, `whiteboard-r${n}.png`));
     }
     await regrade(dir, 'whiteboard', s, judge as unknown as Judge);
     expect(judge.whiteboard).toHaveBeenCalledWith(expect.objectContaining({ round: 2, ports: 'P2', tradeoffs: 'T2', pngPath: join(dir, 'whiteboard-r2.png'), sceneText: expect.stringContaining('NOTE2') }));

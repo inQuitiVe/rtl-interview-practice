@@ -10,7 +10,7 @@ import { loadProblem } from '../../server/problems/bank.ts';
 import { BusyError, NotFoundError, PhaseError, ValidationError, createEngine, type Engine } from '../../server/sessions/engine.ts';
 
 const problem = loadProblem('tests/fixtures/problems', 'mini');
-const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
+const PNG = readFileSync('tests/fixtures/halves.png').toString('base64');
 let engine: Engine;
 let app: FastifyInstance;
 

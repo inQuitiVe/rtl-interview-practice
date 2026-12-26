@@ -50,7 +50,7 @@ describe('callCodex', () => {
 
   it('images are copied into the temp dir and passed with -i', async () => {
     env({ FAKE_MODE: 'ok', FAKE_DATA: '{"answer":"img"}' });
-    await call({ imagePaths: [resolve('spikes/claude/halves.png')] });
+    await call({ imagePaths: [resolve('tests/fixtures/halves.png')] });
     const { argv, cwdFiles } = readCall();
     const copied = cwdFiles.find((f) => f.endsWith('halves.png'));
     expect(copied).toBeDefined();

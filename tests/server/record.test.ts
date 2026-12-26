@@ -12,7 +12,7 @@ import { buildRecord, runResultFromLog } from '../../server/sessions/record.ts';
 import { loadState } from '../../server/sessions/store.ts';
 
 const problem = loadProblem('tests/fixtures/problems', 'mini');
-const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
+const PNG = readFileSync('tests/fixtures/halves.png').toString('base64');
 const wbInput = { pngBase64: PNG, scene: { elements: [] }, ports: 'PORTS', tradeoffs: 'TRADEOFFS' };
 const ALL = { missing: [], satisfied: ['A', 'B', 'P'], observations: 'obs' };
 const MISSING_A = { missing: ['A'], satisfied: ['B', 'P'], observations: 'obs' };

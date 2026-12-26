@@ -74,7 +74,7 @@ describe('callClaude', () => {
 
   it('reads images with the Read tool from a fresh temp dir by default', async () => {
     env({ FAKE_MODE: 'ok', FAKE_DATA: '{"answer":"img"}' });
-    const png = resolve('spikes/claude/halves.png');
+    const png = resolve('tests/fixtures/halves.png');
     await callClaude({ stage: 't', systemPrompt: 'S', userPrompt: 'Describe it.', schema, imagePaths: [png] }, s);
     const { argv, cwd } = readCall();
     expect(argAfter(argv, '--tools')).toBe('Read');

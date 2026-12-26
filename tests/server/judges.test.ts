@@ -27,7 +27,7 @@ describe('claude judge', () => {
   it('whiteboard prompt has the rubric but no hints, and writes the round file', async () => {
     env({ FAKE_MODE: 'ok', FAKE_DATA: '{"missing":[],"satisfied":["full-empty"],"observations":"ok"}' });
     const p = loadProblem('tests/fixtures/problems', 'mini');
-    copyFileSync('spikes/claude/halves.png', join(dir, 'whiteboard-r2.png'));
+    copyFileSync('tests/fixtures/halves.png', join(dir, 'whiteboard-r2.png'));
     const r = await claudeJudge().whiteboard({ sessionDir: dir, round: 2, problem: p, ports: 'PORTS', tradeoffs: 'TRADE', sceneText: 'A -> B', pngPath: join(dir, 'whiteboard-r2.png') });
     expect(r).toEqual({ missing: [], satisfied: ['full-empty'], observations: 'ok' });
     const argv = readArgv();
@@ -92,7 +92,7 @@ describe('grader choice', () => {
 
   it('the codex whiteboard call attaches the diagram image', async () => {
     env({ FAKE_MODE: 'ok', FAKE_DATA: '{"missing":[],"satisfied":[],"observations":"o"}' });
-    copyFileSync('spikes/claude/halves.png', join(dir, 'whiteboard-r1.png'));
+    copyFileSync('tests/fixtures/halves.png', join(dir, 'whiteboard-r1.png'));
     await createJudge(s, () => ({ provider: 'codex', model: 'gpt-test-luna' })).whiteboard({ sessionDir: dir, round: 1, problem: p(), ports: 'P', tradeoffs: 'T', sceneText: '', pngPath: join(dir, 'whiteboard-r1.png') });
     const argv = readArgv();
     expect(argAfter(argv, '-i').endsWith('whiteboard-r1.png')).toBe(true);

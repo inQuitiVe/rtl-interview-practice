@@ -22,7 +22,7 @@ const latestNumbered = (dir: string, re: RegExp): number | undefined => {
 };
 
 /**
- * Re-grades one stage of a saved session from the files on disk (spec §6.4), for `npm run judge`.
+ * Re-grades one stage of a saved session from the files on disk, for `npm run judge`.
  * Stages: `whiteboard` (latest round), `review`, `followup-<n>` (n as in the folder name, 1-based).
  * Reads state.json for the problem id; never writes it. The judge writes its own result file.
  */

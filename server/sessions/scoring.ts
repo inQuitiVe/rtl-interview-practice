@@ -17,7 +17,7 @@ export function shareScore(met: number, total: number): number {
 const ROUND_BASE: Record<number, number> = { 1: 5, 2: 4, 3: 3 };
 
 /**
- * Per-phase 1–5 scores (spec §6.9). A phase that has not finished has no score.
+ * Per-phase 1–5 scores. A phase that has not finished has no score.
  * Whiteboard: passing round 1/2/3 → 5/4/3 (an appeal keeps the base of its round), completed with
  * hints → 1; then −1 (floor 1) if more than half of the plus points were missed.
  */

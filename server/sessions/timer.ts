@@ -2,10 +2,10 @@ import type { PhaseKey, PhaseTime, TimerEvent } from '../../shared/types.ts';
 import type { AwayInterval } from './presence.ts';
 
 /**
- * Splits wall time into per-phase active time and AI wait (spec §5: the clock pauses while waiting
+ * Splits wall time into per-phase active time and AI wait (the clock pauses while waiting
  * for the AI). Time before the first phase_start, and after the session reaches `done`, is not counted.
  * An AI call that has not ended yet counts as wait up to `now`. A failed call records no ai_end
- * (spec §6.4: the timer stays paused until a retry succeeds), so its interval stays open until the
+ * (the timer stays paused until a retry succeeds), so its interval stays open until the
  * next ai_end or the next phase_start. `aiOpen` says whether one is still open.
  */
 export function computeTimes(

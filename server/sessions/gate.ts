@@ -6,7 +6,7 @@ const missingOf = (rubric: WhiteboardPoint[], level: WhiteboardPoint['level'], i
   rubric.filter((p) => p.level === level && isMissing(p));
 
 /**
- * Applies one AI gate verdict (spec §6.2). The AI only classifies ids; this decides the outcome.
+ * Applies one AI gate verdict. The AI only classifies ids; this decides the outcome.
  * A point counts as missing unless it is listed as satisfied and not also listed as missing;
  * ids the rubric does not know are ignored. Round N < 3 failing shows hints[N-1] for each missing
  * must point; round 3 failing reveals those points and moves on, flagged "completed with hints".

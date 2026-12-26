@@ -10,7 +10,7 @@ import type { Judge } from '../../server/judge/judges.ts';
 import { PhaseError, createEngine, type Engine } from '../../server/sessions/engine.ts';
 
 const problem = loadProblem('tests/fixtures/problems', 'mini');
-const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
+const PNG = readFileSync('tests/fixtures/halves.png').toString('base64');
 const wbInput = { pngBase64: PNG, scene: { elements: [] }, ports: 'PORTS', tradeoffs: 'TRADEOFFS' };
 const { whiteboard: W, code_review: C } = problem.rubric;
 const TALK = problem.followups[1].points;

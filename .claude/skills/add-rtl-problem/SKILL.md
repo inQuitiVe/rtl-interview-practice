@@ -1,6 +1,6 @@
 ---
 name: add-rtl-problem
-description: Use when adding a problem or a follow-up to the RTL Practice problem bank (the problems/ folder of the rtl-practice repo), when turning an interview question, a pasted solution, a topic or a list of topics into bank problems, or when changing an existing problem's statement, testbench, rubric, reference or mutants. Also when the user says "add a problem" or "new follow-up".
+description: Use when adding a problem or a follow-up to the RTL Practice problem bank (the problems/ folder), when turning an interview question, a pasted solution, a topic or a list of topics into bank problems, or when changing an existing problem's statement, testbench, rubric, reference or mutants. Also when the user says "add a problem" or "new follow-up".
 ---
 
 # Adding a problem to the RTL Practice bank

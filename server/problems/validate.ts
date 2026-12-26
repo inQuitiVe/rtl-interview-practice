@@ -74,7 +74,7 @@ async function checkDesignSet(label: string, dir: string, s: Settings, lines: st
   }
 }
 
-/** Bank validation (spec §6.3): shape checks, then ref-passes / every-mutant-fails for the problem and each code follow-up. */
+/** Bank validation: shape checks, then ref-passes / every-mutant-fails for the problem and each code follow-up. */
 export async function validateProblem(p: Problem, s: Settings): Promise<ValidationReport> {
   const lines = validateProblemShape(p);
   let ok = lines.length === 0;

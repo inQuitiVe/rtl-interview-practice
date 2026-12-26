@@ -12,7 +12,7 @@ import { localDay } from '../../server/sessions/today.ts';
 import type { SimOptions } from '../../server/sim/verilator.ts';
 
 const problem = loadProblem('tests/fixtures/problems', 'mini');
-const PNG = readFileSync('spikes/claude/halves.png').toString('base64');
+const PNG = readFileSync('tests/fixtures/halves.png').toString('base64');
 const wbInput = { pngBase64: PNG, scene: { elements: [{ id: 't', type: 'text', text: 'WB-NOTE' }] }, ports: 'PORTS', tradeoffs: 'TRADEOFFS' };
 const failSim = async (): Promise<SimResult> => ({ status: 'fail', tests: [{ name: 't', passed: false }], log: '' });
 const passSim = async (): Promise<SimResult> => ({ status: 'pass', tests: [{ name: 't', passed: true }], log: 'ok' });
@@ -95,7 +95,7 @@ describe('engine', () => {
     expect(judge.whiteboard).not.toHaveBeenCalled();
   });
 
-  it('a judge failure keeps the round, and the clock stays paused until a retry succeeds (spec §6.4)', async () => {
+  it('a judge failure keeps the round, and the clock stays paused until a retry succeeds', async () => {
     clock += 60_000; // a minute of whiteboard work
     judge.whiteboard.mockImplementationOnce(async () => {
       clock += 30_000;

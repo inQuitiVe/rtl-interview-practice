@@ -9,7 +9,7 @@ export class GraderChoiceError extends Error {
   name = 'GraderChoiceError';
 }
 
-/** No AI: the user checks the work against the rubric points (self-check spec §4.4). */
+/** No AI: the user checks the work against the rubric points. */
 export const SELF_CHECK: GraderModel = { provider: 'self', model: 'self-check', label: 'No AI (self-check)' };
 
 /**

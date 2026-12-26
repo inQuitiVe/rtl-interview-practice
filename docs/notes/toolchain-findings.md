@@ -1,4 +1,4 @@
-# Toolchain findings (Task 1, 2026-12-07)
+# Toolchain findings (2026-12-07)
 
 Verified on this machine: macOS arm64, Node v26.0.0, Verilator 5.054, Claude Code CLI 2.1.175.
 Every number below is a single observation from the CLI's own `usage` field, not a benchmark.
@@ -12,7 +12,7 @@ verilator --binary --timing --trace -Wno-fatal --top-module tb -Mdir obj <tb fil
 
 - **Paths must not contain spaces.** GNU Make refuses to build in a directory whose path has a space:
   `verilated.mk:76: *** Unsupported: GNU Make cannot build in directories containing spaces`.
-  This project currently lives under `~/Library/Application Support/...`. The runner therefore copies the testbench and RTL files into a fresh `mkdtemp` directory under `os.tmpdir()` (no spaces) and builds there.
+  The runner therefore copies the testbench and RTL files into a fresh `mkdtemp` directory under `os.tmpdir()` (no spaces) and builds there.
 - Build of a tiny design took about 4 s (`/usr/bin/time -p`, user 3.47 s).
 - After `$finish`, the binary prints extra report lines starting with `- ` (e.g. `- Verilator: $finish at 66ps`). The parser ignores every line that isn't `TEST …` or `DONE`.
 - Testbench rule: **drive inputs on `@(negedge clk)`**, never in the same delta as `@(posedge clk)`. Releasing reset right after `@(posedge clk)` raced and gave count 6 instead of 5.
@@ -34,7 +34,7 @@ Works. With `--trace` and `$dumpfile("wave.vcd"); $dumpvars;` in the testbench, 
 
 - Token counts: `usage.input_tokens`, `usage.cache_creation_input_tokens`, `usage.cache_read_input_tokens`, `usage.output_tokens`.
 - The model used is the key of `modelUsage`. The default here is `claude-sonnet-4-6`.
-- Auth: `claude auth status` reports `authMethod: "claude.ai"`, `subscriptionType: "pro"`. `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are unset. Calls use the Pro subscription.
+- `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are unset, so calls use the login of the CLI.
 
 ## Structured output path
 
