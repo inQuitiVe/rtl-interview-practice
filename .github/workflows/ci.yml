@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends verilator
+      - uses: YosysHQ/setup-oss-cad-suite@v3   # a current Verilator; the one in Ubuntu 24.04 is too old
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
@@ -35,12 +35,15 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends verilator ccache
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ccache
       - run: npm ci
       - name: Validate one sixth of the problems
         env:
           OBJCACHE: ccache
         run: |
+          verilator --version
+          jq '.simBuildTimeoutMs = 600000 | .simRunTimeoutMs = 60000' config/settings.json > slow.json && mv slow.json config/settings.json
           mkdir shard
           ls problems | awk 'NR % 6 == ${{ matrix.shard }}' | xargs -I{} cp -r problems/{} shard/
           npm run validate-bank -- shard

@@ -89,7 +89,7 @@ CI runs all four on each pull request and each push to `main`.
 
 ## Run it
 
-You need Node.js 22.12 or later and [Verilator 5](https://verilator.org/guide/latest/install.html).
+You need Node.js 22.12 or later and a current [Verilator 5](https://verilator.org/guide/latest/install.html). The app is developed with 5.054; the 5.020 that Ubuntu 24.04 ships is too old.
 
 ```bash
 npm install
