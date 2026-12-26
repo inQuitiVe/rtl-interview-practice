@@ -160,6 +160,7 @@ module wbe_unit #(
   // One clock cycle: drive on the falling edge, check, then apply the rising edge to the model.
   task automatic cyc(bit iv, logic [AW-1:0] ia, logic [DW-1:0] id, logic [NB-1:0] ib, bit mr,
                      logic [AW-1:0] ra, output bit taken);
+    wr_t w;
     bit pop;
     @(negedge clk);
     in_valid  = iv;
@@ -174,7 +175,10 @@ module wbe_unit #(
     pop   = mr && (q.size() != 0);
     taken = iv && (q.size() < D);
     if (pop) void'(q.pop_front());
-    if (taken) q.push_back('{a: ia, d: id, be: ib});
+    w.a = ia;
+    w.d = id;
+    w.be = ib;
+    if (taken) q.push_back(w);
   endtask
 
   task automatic idle(bit mr, logic [AW-1:0] ra);
