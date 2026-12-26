@@ -110,3 +110,7 @@ config/          port, timeouts and folders
 ```
 
 **Add a problem.** [`.claude/skills/add-rtl-problem/`](.claude/skills/add-rtl-problem/SKILL.md) describes the format and the authoring rules, and a coding agent can follow it. `npm run validate-bank` accepts the problem when its reference passes and all its broken designs fail.
+
+## License
+
+Released under the [MIT License](LICENSE).
