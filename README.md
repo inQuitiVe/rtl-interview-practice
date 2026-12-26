@@ -61,7 +61,7 @@ flowchart LR
 
 **A grader classifies, the app decides.** The AI only says which points a plan covers. The rules in `server/sessions/` turn that into hints and scores, so every grader and the self-check follow the same path.
 
-**The requirement changes at the end.** A follow-up may ask for a programmable pattern or a second clock. The code follow-ups come with their own testbench and their own broken designs.
+**The requirement changes at the end.** A follow-up may make the pattern programmable or the clocks unrelated. The code follow-ups come with their own testbench and their own broken designs.
 
 **Progress is a chip.** Every problem is a cell in a floorplan of six blocks, and solving it places the cell:
 

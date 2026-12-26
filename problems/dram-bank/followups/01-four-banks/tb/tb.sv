@@ -166,7 +166,8 @@ module tb;
       if (!ready) ready = legal(b, c);
       go = ready && (left == 0);
       if (ready && !go) left--;
-      if (!ready && ++waited > 500) $fatal(1, "tb bug: command %0d to bank %0d never becomes legal", c, b);
+      if (!ready) waited++;
+      if (waited > 500) $fatal(1, "tb bug: command %0d to bank %0d never becomes legal", c, b);
       step(go, b, c, row);
     end
   endtask

@@ -160,7 +160,8 @@ module bank_checker (
       if (!ready) ready = legal(c);
       go = ready && (left == 0);
       if (ready && !go) left--;
-      if (!ready && ++waited > 500) $fatal(1, "tb bug: command %0d never becomes legal", c);
+      if (!ready) waited++;
+      if (waited > 500) $fatal(1, "tb bug: command %0d never becomes legal", c);
       step(go, c, row);
     end
   endtask

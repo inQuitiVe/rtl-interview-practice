@@ -50,7 +50,8 @@ module age_unit #(parameter int D = 16);
   endfunction
 
   function automatic string failmsg(string name);
-    return first_fail.exists(name) ? first_fail[name] : "";
+    if (first_fail.exists(name)) return first_fail[name];
+    return "";
   endfunction
 
   function automatic void rebuild();

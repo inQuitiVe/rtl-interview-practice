@@ -119,7 +119,8 @@ module tb_cdc_checker #(
       @(posedge src_clk);
       #1;
       if (accepted != seen) break;
-      if (++waited > 200) begin
+      waited++;
+      if (waited > 200) begin
         flag(scycle, "src_ready:1_within_200_cycles", "src_ready:0");
         break;
       end

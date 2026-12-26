@@ -88,7 +88,8 @@ module reorder_unit #(
   endfunction
 
   function automatic string failmsg(string name);
-    return first_fail.exists(name) ? first_fail[name] : "";
+    if (first_fail.exists(name)) return first_fail[name];
+    return "";
   endfunction
 
   function automatic void flag(string expected, string got);
